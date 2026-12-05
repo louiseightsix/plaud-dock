@@ -52,6 +52,8 @@ See `docs/architecture.md` for full state-machine and trade-off details. Summary
 ## Open Mechanical Decisions
 
 - [x] **Bare vs. cased fit:** Locked in for the **bare Plaud Note** (day-to-day carry is bare; portable drop-on landing pad for desk/nightstand/table/travel).
-- [ ] **Alignment geometry:** Exact flush footprint relying purely on magnets vs. a ~2–3 mm raised rim/recessed tray for one-handed drop-in self-alignment?
-- [ ] **LED visibility:** Include a small cutout or light-pipe so the Plaud Note's charging LED (purple/green) is visible while docked (and keep any dock LED dark while idle on a nightstand)?
-- [ ] **Cable handling:** Shorten & solder a spare OEM magnetic cable inside the enclosure (thinnest) vs. routing an uncut cable?
+- [x] **Alignment geometry:** **Shallow recessed tray** (`1.8 mm` rim + `0.5 mm` 45° lead-in chamfer + twin side finger-lift scoops) for blind one-handed drop-in and effortless pinch pickup.
+- [x] **Shell fastening:** **4× bottom M2 countersunk screws** joining a support-free 2-piece bottom tub + top tray (easy to open and iterate during prototyping).
+- [x] **External ports:** **USB-C only externally** (centered on `+Y` top edge; microSD stays internal for a cleaner pocketable exterior).
+- [x] **LED visibility:** Bare Plaud sits `1.2 mm` proud above the `1.8 mm` tray rim so its front charging LED (purple/green) is naturally visible; no upward-facing dock LEDs so it stays dark on a nightstand.
+- [ ] **Cable handling:** Shorten & solder a spare OEM magnetic cable inside the enclosure (current v0.1 CAD baseline, with printed underside retainer strap) vs. routing an uncut cable.

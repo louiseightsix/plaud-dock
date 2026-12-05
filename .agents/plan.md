@@ -69,11 +69,11 @@
 
 *Goal: Credit-card-footprint (~85.6 × 54.1 mm) printable enclosure housing all verified hardware.*
 
-- [ ] Lock in remaining mechanical choices in `docs/bom.md` (bare Plaud fit locked in; alignment rim, LED viewing notch, cable routing)
-- [ ] Capture caliper measurements of all finalized parts + OEM magnetic head
-- [ ] Set up `build123d` Python environment in `hardware/enclosure/`
-- [ ] Model parametric enclosure (top shell w/ magnetic head pocket & Hall sensor slot, bottom shell, internal battery/PCB mounts, USB-C & microSD cutouts, fasteners/snap-fit)
-- [ ] Export `.step` + `.stl`, test-print fit checks, and iterate tolerances
+- [x] Lock in mechanical choices in `docs/bom.md` (bare Plaud fit, shallow `1.8 mm` recessed tray w/ twin finger scoops, 4× bottom M2 countersunk screws, USB-C only external port)
+- [x] Set up `build123d` Python environment in `hardware/enclosure/` (`uv` + Python 3.12 + automated B-Rep interference checks + Z-buffer studio preview renderer)
+- [x] Model quick draft v0.1 parametric enclosure (`bottom_tub`, `top_tray`, `mag_retainer`, `60.1 × 91.6 × 17.4 mm`, support-free 2-piece split) and export initial `.step` + `.stl` + preview renders
+- [ ] Capture caliper measurements of all finalized parts + OEM magnetic head and update `# [DRAFT_ESTIMATE]` values in `hardware/enclosure/src/params.py`
+- [ ] Test-print fit checks (`top_tray` first for Plaud & magnetic head alignment) and iterate tolerances
 - [ ] Final assembly & end-to-end field test
 
 ---
