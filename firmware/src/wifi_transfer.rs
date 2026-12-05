@@ -83,7 +83,7 @@ pub fn run_plaud_wifi_transfer(
         warn!("[Wi-Fi] esp_wifi_set_max_tx_power({tx_power_qdbm}) returned {rc}");
     }
 
-    let mut matched_ap: Option<(u8, Option<AuthMethod>, i8)> = None;
+    let mut matched_ap: Option<(String, u8, Option<AuthMethod>, i8)> = None;
     for scan_try in 1..=6 {
         info!("[Wi-Fi] Scanning 2.4 GHz for '{ssid}' (scan {scan_try}/6)...");
         match wifi.scan() {
@@ -96,12 +96,20 @@ pub fn run_plaud_wifi_transfer(
                         ap.ssid, ap.channel, ap.signal_strength, ap.auth_method
                     );
                 }
-                if let Some(found) = aps.iter().find(|ap| ap.ssid.as_str() == ssid) {
+                if let Some(found) = aps
+                    .iter()
+                    .find(|ap| ap.ssid.as_str().eq_ignore_ascii_case(ssid))
+                {
                     info!(
                         "[Wi-Fi] Matched Plaud AP '{}': ch={} rssi={}dBm auth={:?}",
                         found.ssid, found.channel, found.signal_strength, found.auth_method
                     );
-                    matched_ap = Some((found.channel, found.auth_method, found.signal_strength));
+                    matched_ap = Some((
+                        found.ssid.to_string(),
+                        found.channel,
+                        found.auth_method,
+                        found.signal_strength,
+                    ));
                     break;
                 }
             }
@@ -112,11 +120,11 @@ pub fn run_plaud_wifi_transfer(
         FreeRtos::delay_ms(2000);
     }
 
-    let (channel, detected_auth) = match matched_ap {
-        Some((ch, auth, _rssi)) => (Some(ch), auth),
+    let (actual_ssid, channel, detected_auth) = match matched_ap {
+        Some((real_ssid, ch, auth, _rssi)) => (real_ssid, Some(ch), auth),
         None => {
             warn!("[Wi-Fi] '{ssid}' not seen in scans; attempting direct connect anyway...");
-            (None, None)
+            (ssid.to_string(), None, None)
         }
     };
 
@@ -128,9 +136,10 @@ pub fn run_plaud_wifi_transfer(
     };
 
     let wifi_config = Configuration::Client(ClientConfiguration {
-        ssid: ssid
+        ssid: actual_ssid
+            .as_str()
             .try_into()
-            .map_err(|_| anyhow::anyhow!("Plaud SSID too long: {ssid}"))?,
+            .map_err(|_| anyhow::anyhow!("Plaud SSID too long: {actual_ssid}"))?,
         password: client_password
             .try_into()
             .map_err(|_| anyhow::anyhow!("Plaud password too long"))?,
@@ -143,7 +152,7 @@ pub fn run_plaud_wifi_transfer(
     let mut connected = false;
     for attempt in 1..=4 {
         info!(
-            "[Wi-Fi] Connecting to Plaud AP '{ssid}' (ch={channel:?} auth={auth_method:?}, attempt {attempt}/4)..."
+            "[Wi-Fi] Connecting to Plaud AP '{actual_ssid}' (ch={channel:?} auth={auth_method:?}, attempt {attempt}/4)..."
         );
         match wifi.connect() {
             Ok(()) => {

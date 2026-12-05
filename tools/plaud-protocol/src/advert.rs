@@ -75,7 +75,7 @@ impl PlaudAdvertisement {
         self.protocol_version.is_some_and(|v| v >= 20)
     }
 
-    /// Fallback Wi-Fi Fast Transfer SSID if `OpenWifiRsp` omits one: `"Plaud" + last4(serial)`.
+    /// Fallback Wi-Fi Fast Transfer SSID if `OpenWifiRsp` omits one: `"PLAUD" + last4(serial)`.
     pub fn fallback_wifi_ssid(&self) -> String {
         fallback_wifi_ssid(&self.serial)
     }
@@ -95,7 +95,7 @@ pub fn fallback_wifi_ssid(serial: &str) -> String {
         .chars()
         .rev()
         .collect();
-    format!("Plaud{tail}")
+    format!("PLAUD{tail}")
 }
 
 pub fn fallback_wifi_password(serial: &str) -> String {
@@ -232,7 +232,7 @@ mod tests {
         assert_eq!(adv.serial, "888123456789ABCDEF");
         assert_eq!(adv.protocol_version, Some(10));
         assert!(!adv.is_encrypted());
-        assert_eq!(adv.fallback_wifi_ssid(), "PlaudCDEF");
+        assert_eq!(adv.fallback_wifi_ssid(), "PLAUDCDEF");
         assert_eq!(adv.fallback_wifi_password(), "89ABCDEF");
     }
 
