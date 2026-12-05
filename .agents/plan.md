@@ -2,11 +2,10 @@
 
 > Keep this file updated as tasks complete, decisions lock in, or new blockers emerge.
 
-**Current Phase:** Phase 2 — Cloudflare Backend (scaffolded & unit-tested; ready for real-recording test & deploy) + Phase 3 — Electronics & Firmware (Stage 1 ESP32-C3 Wi-Fi Fast Transfer verified) + Phase 4 — Draft v0.1 CAD built
+**Current Phase:** Phase 2 — Cloudflare Backend (scaffolded & unit-tested; ready for real-recording test & deploy) + Phase 3 — Electronics & Firmware (Stage 1 ESP32-C3 Wi-Fi Fast Transfer verified) + Phase 4 — Draft v0.2 CAD built (lengthwise Nokia BL-5C + spring contact pocket)
 
-**Current BOM Blockers (next bench tasks):**
+**Current BOM Blocker (next bench task):**
 1. Measure Plaud Note power draw on 5 V when already fully charged (~100% green LED & ~99% re-dock after a quick note) → locks in Option A vs. Option B power/trigger circuit.
-2. Check on-hand Nokia phone battery (model, dimensions, flat condition, resting voltage > 3.0 V) → locks in battery bay size & charger/protection pairing.
 
 ---
 
@@ -75,8 +74,8 @@
 
 - [x] Lock in mechanical choices in `docs/bom.md` (bare Plaud fit, shallow `1.8 mm` recessed tray w/ twin finger scoops, 4× bottom M2 countersunk screws, USB-C only external port)
 - [x] Set up `build123d` Python environment in `hardware/enclosure/` (`uv` + Python 3.12 + automated B-Rep interference checks + Z-buffer studio preview renderer)
-- [x] Model quick draft v0.1 parametric enclosure (`bottom_tub`, `top_tray`, `mag_retainer`, `60.1 × 91.6 × 17.4 mm`, support-free 2-piece split) and export initial `.step` + `.stl` + preview renders
-- [ ] Capture caliper measurements of all finalized parts + OEM magnetic head + on-hand Nokia phone battery cell, and update `# [DRAFT_ESTIMATE]` values in `hardware/enclosure/src/params.py`
+- [x] Model parametric enclosure (`bottom_tub`, `top_tray`, `mag_retainer`, `60.1 × 91.6 × 17.4 mm`, support-free 2-piece split) — updated to **v0.2** with verified lengthwise **Nokia BL-5C** (`53.3 × 33.9 × 5.7 mm`) bay + 3-pin spring-loaded battery contact pocket, zero B-Rep interference, `.step`/`.stl` + preview renders
+- [ ] Capture caliper measurements of remaining finalized parts (OEM magnetic head, chosen 3-pin spring battery connector, final PMIC/MCU/microSD PCBs) and update `# [DRAFT_ESTIMATE]` values in `hardware/enclosure/src/params.py`
 - [ ] Test-print fit checks (`top_tray` first for Plaud & magnetic head alignment) and iterate tolerances
 - [ ] Final assembly & end-to-end field test
 
@@ -94,4 +93,4 @@
 | 2026-12-04 | HMAC-SHA256 signed Worker download route + Resend + pluggable STT | Keeps R2 100% private with HTTP Range playback, zero S3 credentials needed, supports Whisper / Nova-3 / external Parakeet via `STT_PROVIDER` |
 | 2026-12-04 | Stay on Plaud Note firmware `V0095` (protocol `10`) | Verified ~313 KB/s 2.4 GHz Wi-Fi Fast Transfer with zero crypto overhead on ESP32 and no risk of future firmware lock-in; `plaud-protocol` still retains full Protocol `20` support if ever upgraded |
 | 2026-12-05 | **Bare Plaud Note** fit; cord-free portable drop-on dock | Day-to-day carry is bare Plaud; dock sits untethered on desk/nightstand/table & travels easily; taking Plaud off before recording is expected |
-| 2026-12-05 | **Flat Nokia phone Li-ion/LiPo pouch** (on-hand, or similar slim pouch) | Keeps dock slim (~17 mm vs ~24 mm for 18500 LiFePO4) and compatible with standard 4.2 V LiPo chargers; exact model & caliper dimensions TBD |
+| 2026-12-05 | **Nokia BL-5C** (`53.3 × 33.9 × 5.7 mm`, 3.7 V / ~1020 mAh) | On-hand & flat (not swollen); standard 4.2 V Li-ion charger compatible, keeps dock slim (~17 mm); lengthwise placement fits the `55.3 × 86.8 mm` cavity with contacts facing the `+Y` PMIC bay |

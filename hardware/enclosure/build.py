@@ -30,7 +30,7 @@ def main() -> None:
     for d in (exports_dir, preview_dir, ghost_dir):
         d.mkdir(parents=True, exist_ok=True)
 
-    print("Building parametric Plaud Dock enclosure (draft v0.1)...")
+    print("Building parametric Plaud Dock enclosure (draft v0.2 — BL-5C lengthwise)...")
     print(
         f"  Outer envelope : {p.outer_width:.1f} × {p.outer_length:.1f} × {p.total_height:.1f} mm"
     )
@@ -57,7 +57,13 @@ def main() -> None:
         ("bottom_tub", bottom_tub, "mag_retainer", mag_retainer),
         ("top_tray", top_tray, "mag_retainer", mag_retainer),
         ("mag_retainer", mag_retainer, "lipo", internal_ghosts["lipo"]),
+        ("mag_retainer", mag_retainer, "microsd", internal_ghosts["microsd"]),
         ("bottom_tub", bottom_tub, "lipo", internal_ghosts["lipo"]),
+        ("bottom_tub", bottom_tub, "batt_conn", internal_ghosts["batt_conn"]),
+        ("lipo", internal_ghosts["lipo"], "batt_conn", internal_ghosts["batt_conn"]),
+        ("lipo", internal_ghosts["lipo"], "mcu", internal_ghosts["mcu"]),
+        ("lipo", internal_ghosts["lipo"], "microsd", internal_ghosts["microsd"]),
+        ("lipo", internal_ghosts["lipo"], "pmic", internal_ghosts["pmic"]),
         ("bottom_tub", bottom_tub, "mcu", internal_ghosts["mcu"]),
         ("bottom_tub", bottom_tub, "microsd", internal_ghosts["microsd"]),
         ("bottom_tub", bottom_tub, "pmic", internal_ghosts["pmic"]),

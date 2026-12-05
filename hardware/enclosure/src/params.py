@@ -90,32 +90,44 @@ class DockParams:
     # --- Internal component bays (organizer ribs in bottom tub) ---
     rib_t: float = 1.2               # [DESIGN] Organizer rib wall thickness
     rib_h: float = 2.6               # [DESIGN] Organizer rib height above cavity floor
+    batt_rib_h: float = 3.8          # [DESIGN] Taller backstop/divider ribs for spring-loaded BL-5C
 
-    # LiPo/Li-ion pouch bay (on-hand Nokia phone cell, e.g. BL-5C/BL-4C class or similar slim pouch)
-    lipo_bay_w: float = 50.6         # [DRAFT_ESTIMATE] X (measure on-hand Nokia cell)
-    lipo_bay_l: float = 36.0         # [DRAFT_ESTIMATE] Y (measure on-hand Nokia cell)
-    lipo_bay_y: float = -17.5        # [DESIGN] Y center (-35.5 to +0.5)
-    lipo_ghost_t: float = 6.0        # [DRAFT_ESTIMATE] ~4.5-6.0 mm flat phone cell
+    # Nokia BL-5C Li-ion battery bay (measured 53.3 x 33.9 x 5.7 mm, lengthwise on -X side)
+    # Contacts face +Y toward the spring-loaded contact block & USB-C charger/PMIC.
+    lipo_bay_w: float = 34.5         # [SPEC] X (33.9 mm measured width + 0.6 mm clearance)
+    lipo_bay_l: float = 54.0         # [SPEC] Y (53.3 mm measured length + 0.7 mm clearance)
+    lipo_bay_x: float = -10.4        # [DESIGN] Flush against -X cavity wall (-27.65 to +6.85)
+    lipo_bay_y: float = -8.0         # [DESIGN] Y center (-35.0 to +19.0, clears -Y screw boss)
+    lipo_ghost_w: float = 33.9       # [SPEC] Measured BL-5C width (X)
+    lipo_ghost_l: float = 53.3       # [SPEC] Measured BL-5C length (Y)
+    lipo_ghost_t: float = 5.7        # [SPEC] Measured BL-5C thickness (Z)
 
-    # MCU bay (Seeed XIAO ESP32S3 21x17.5 or ESP32-C3 SuperMini 22.5x18)
-    mcu_bay_w: float = 22.8          # [DRAFT_ESTIMATE] X
-    mcu_bay_l: float = 18.2          # [DRAFT_ESTIMATE] Y
-    mcu_bay_x: float = -13.5         # [DESIGN] Left-upper bay (antenna near -X wall)
-    mcu_bay_y: float = 12.5          # [DESIGN] Y center (+3.4 to +21.6)
+    # Spring-loaded 3-pin BL-5C battery contact block pocket (+Y end of battery bay)
+    batt_conn_w: float = 10.6        # [DRAFT_ESTIMATE] X pocket width (3-pin ~2.5 mm pitch block)
+    batt_conn_l: float = 4.2         # [DRAFT_ESTIMATE] Y pocket depth (body + compressed spring)
+    batt_conn_x: float = -15.5       # [DRAFT_ESTIMATE] X offset matching BL-5C off-center pads
+    batt_conn_y: float = 21.1        # [DESIGN] Immediately north of BL-5C (+19.0 to +23.2)
+    batt_conn_t: float = 4.8         # [DRAFT_ESTIMATE] Contact block height (Z)
+
+    # MCU bay (Seeed XIAO ESP32S3 17.5x21 or ESP32-C3 SuperMini 18x22.5, lengthwise on +X strip)
+    mcu_bay_w: float = 18.6          # [DRAFT_ESTIMATE] X (fits +8.05..+27.65 strip, antenna near +X wall)
+    mcu_bay_l: float = 22.8          # [DRAFT_ESTIMATE] Y
+    mcu_bay_x: float = 17.85         # [DESIGN] Centered in +X electronics strip
+    mcu_bay_y: float = 10.0          # [DESIGN] Y center (-1.4 to +21.4)
     mcu_ghost_t: float = 4.5         # [DRAFT_ESTIMATE]
 
-    # microSD breakout bay (internal, accessible when lid removed)
-    sd_bay_w: float = 17.0           # [DRAFT_ESTIMATE] X
-    sd_bay_l: float = 16.0           # [DRAFT_ESTIMATE] Y
-    sd_bay_x: float = 14.0           # [DESIGN] Right-upper bay
-    sd_bay_y: float = 12.5           # [DESIGN] Y center (+4.5 to +20.5)
+    # microSD breakout bay (compact 3.3V SPI module, below MCU on +X strip)
+    sd_bay_w: float = 16.5           # [DRAFT_ESTIMATE] X
+    sd_bay_l: float = 17.0           # [DRAFT_ESTIMATE] Y
+    sd_bay_x: float = 17.85          # [DESIGN] Centered in +X electronics strip
+    sd_bay_y: float = -13.5          # [DESIGN] Y center (-22.0 to -5.0; leaves -Y aux bay near Hall)
     sd_ghost_t: float = 3.8          # [DRAFT_ESTIMATE]
 
     # USB-C Charger / PMIC bay (aligned to +Y USB-C port)
-    pmic_bay_w: float = 20.0         # [DRAFT_ESTIMATE] X
-    pmic_bay_l: float = 18.0         # [DRAFT_ESTIMATE] Y
+    pmic_bay_w: float = 20.0         # [DRAFT_ESTIMATE] X (-10.0 to +10.0)
+    pmic_bay_l: float = 17.0         # [DRAFT_ESTIMATE] Y (+25.0 to +42.0)
     pmic_bay_x: float = 0.0          # [DESIGN] Centered behind USB-C port
-    pmic_bay_y: float = 32.5         # [DESIGN] Y center (+23.5 to +41.5)
+    pmic_bay_y: float = 33.5         # [DESIGN] Y center
     pmic_ghost_t: float = 5.0        # [DRAFT_ESTIMATE]
 
     # --- Derived properties ---

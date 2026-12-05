@@ -290,7 +290,8 @@ def render_preview_sheet(stl_paths: dict[str, Path], out_png: Path) -> None:
     c_tray = (0.46, 0.51, 0.58)     # Cool graphite top tray
     c_retainer = (0.90, 0.46, 0.18) # Accent orange retainer strap
     c_plaud = (0.82, 0.85, 0.89)    # Anodized aluminum Plaud Note
-    c_lipo = (0.88, 0.74, 0.24)     # Kapton gold LiPo pouch
+    c_lipo = (0.88, 0.74, 0.24)     # Gold/amber Nokia BL-5C cell
+    c_conn = (0.85, 0.48, 0.16)     # Copper spring-loaded battery contact block
     c_mcu = (0.18, 0.62, 0.38)      # Green MCU PCB
     c_sd = (0.22, 0.48, 0.82)       # Blue microSD module
     c_pmic = (0.64, 0.30, 0.72)     # Purple USB-C PMIC board
@@ -320,6 +321,7 @@ def render_preview_sheet(stl_paths: dict[str, Path], out_png: Path) -> None:
         [
             RenderItem(m["bottom_tub"], c_tub, (0, 0, 0.0)),
             RenderItem(m["lipo"], c_lipo, (0, 0, 5.0)),
+            RenderItem(m["batt_conn"], c_conn, (0, 0, 5.0)),
             RenderItem(m["mcu"], c_mcu, (0, 0, 5.0)),
             RenderItem(m["microsd"], c_sd, (0, 0, 5.0)),
             RenderItem(m["pmic"], c_pmic, (0, 0, 5.0)),
@@ -336,6 +338,7 @@ def render_preview_sheet(stl_paths: dict[str, Path], out_png: Path) -> None:
         [
             RenderItem(m["bottom_tub"], c_tub),
             RenderItem(m["lipo"], c_lipo),
+            RenderItem(m["batt_conn"], c_conn),
             RenderItem(m["mcu"], c_mcu),
             RenderItem(m["microsd"], c_sd),
             RenderItem(m["pmic"], c_pmic),
@@ -345,12 +348,12 @@ def render_preview_sheet(stl_paths: dict[str, Path], out_png: Path) -> None:
     )
 
     _compose_grid(
-        "plaud-dock — Draft v0.1 Enclosure (60.1 × 91.6 × 17.4 mm, Support-Free 2-Piece)",
+        "plaud-dock — Draft v0.2 Enclosure (60.1 × 91.6 × 17.4 mm, Lengthwise Nokia BL-5C)",
         [
             ("1. Empty Dock (Recessed Tray, Twin Finger Scoops, Mag Head)", p1),
             ("2. Docked Bare Plaud Note (+Y USB-C Port & 1.2 mm Proud Edge)", p2),
-            ("3. Exploded Stack-Up (Bottom Tub → Internals → Retainer → Tray → Plaud)", p3),
-            ("4. Internal Layout (Gold=LiPo, Green=MCU, Blue=SD, Purple=PMIC)", p4),
+            ("3. Exploded Stack-Up (Tub → BL-5C + Spring Contacts + PCBs → Tray → Plaud)", p3),
+            ("4. Internal Layout (Gold=BL-5C, Copper=Spring Contacts, Green=MCU, Blue=SD, Purple=PMIC)", p4),
         ],
         cols=2,
         out_png=out_png,

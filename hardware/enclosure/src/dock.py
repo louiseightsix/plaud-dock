@@ -148,18 +148,31 @@ def build_bottom_tub(p: DockParams) -> Part:
 
         # 7. Internal component organizer ribs on cavity floor
         z0 = p.bottom_floor_t
-        # LiPo pouch bay (open on north side for battery leads)
+        # Nokia BL-5C battery bay (flush to -X cavity wall; sturdy south backstop & east divider
+        # resist spring-loaded contact push; open north for spring contact block)
         tub.part += _add_organizer_bay(
-            0.0,
+            p.lipo_bay_x,
             p.lipo_bay_y,
             p.lipo_bay_w,
             p.lipo_bay_l,
             p.rib_t,
-            p.rib_h,
+            p.batt_rib_h,
             z0,
-            open_sides=("north",),
+            open_sides=("west", "north"),
         )
-        # MCU bay (open east toward center wire channel)
+        # Spring-loaded 3-pin BL-5C battery contact pocket (open south toward BL-5C pads;
+        # solid north backstop absorbs spring compression force)
+        tub.part += _add_organizer_bay(
+            p.batt_conn_x,
+            p.batt_conn_y,
+            p.batt_conn_w,
+            p.batt_conn_l,
+            p.rib_t,
+            p.batt_rib_h,
+            z0,
+            open_sides=("south",),
+        )
+        # MCU bay (+X strip, bounded west by battery divider and east by +X cavity wall)
         tub.part += _add_organizer_bay(
             p.mcu_bay_x,
             p.mcu_bay_y,
@@ -168,9 +181,9 @@ def build_bottom_tub(p: DockParams) -> Part:
             p.rib_t,
             p.rib_h,
             z0,
-            open_sides=("east", "north"),
+            open_sides=("west", "east", "north"),
         )
-        # microSD bay (open west toward center wire channel)
+        # Compact 3.3V SPI microSD bay (below MCU in +X strip)
         tub.part += _add_organizer_bay(
             p.sd_bay_x,
             p.sd_bay_y,
@@ -179,9 +192,9 @@ def build_bottom_tub(p: DockParams) -> Part:
             p.rib_t,
             p.rib_h,
             z0,
-            open_sides=("west", "north"),
+            open_sides=("west", "east", "north"),
         )
-        # USB-C Charger / PMIC bay (open north to USB-C wall & south for wires)
+        # USB-C Charger / PMIC bay (open north to USB-C wall & south for battery/MCU leads)
         tub.part += _add_organizer_bay(
             p.pmic_bay_x,
             p.pmic_bay_y,
@@ -327,9 +340,9 @@ def build_top_tray(p: DockParams) -> Part:
                 RectangleRounded(p.hall_w, p.hall_h, 1.0)
         extrude(amount=hall_depth + 0.05, mode=Mode.SUBTRACT)
 
-        # 8. Underside wire routing channel from magnetic head (+Y) to electronics bay
+        # 8. Underside wire routing channel from magnetic head (+Y) to PMIC / 5V boost bay
         ch_y_start = p.mag_y_center + p.mag_slot_h / 2.0
-        ch_y_end = p.mcu_bay_y - p.mcu_bay_l / 2.0 + 4.0
+        ch_y_end = p.pmic_bay_y - p.pmic_bay_l / 2.0 + 2.0
         ch_len = ch_y_end - ch_y_start
         with BuildSketch(Plane.XY.offset(p.split_z - 0.05)):
             with Locations((0.0, ch_y_start + ch_len / 2.0)):
@@ -399,14 +412,23 @@ def build_internal_ghosts(p: DockParams) -> dict[str, Part]:
     z0 = p.bottom_floor_t + 0.3
     ghosts: dict[str, Part] = {}
 
-    # 1. LiPo Pouch (50 x 34 x 6.0 mm)
+    # 1. Nokia BL-5C Battery (measured 33.9 x 53.3 x 5.7 mm, lengthwise on -X side)
     with BuildPart() as lipo:
         with BuildSketch(Plane.XY.offset(z0)):
-            with Locations((0.0, p.lipo_bay_y)):
-                RectangleRounded(p.lipo_bay_w - 0.6, p.lipo_bay_l - 2.0, 2.0)
+            with Locations((p.lipo_bay_x, p.lipo_bay_y)):
+                RectangleRounded(p.lipo_ghost_w, p.lipo_ghost_l, 1.5)
         extrude(amount=p.lipo_ghost_t)
-    lipo.part.label = "lipo_pouch_ghost"
+    lipo.part.label = "nokia_bl5c_ghost"
     ghosts["lipo"] = lipo.part
+
+    # 1b. Spring-Loaded 3-Pin Battery Contact Block (north of BL-5C)
+    with BuildPart() as conn:
+        with BuildSketch(Plane.XY.offset(z0)):
+            with Locations((p.batt_conn_x, p.batt_conn_y)):
+                RectangleRounded(p.batt_conn_w - 0.6, p.batt_conn_l - 0.4, 0.4)
+        extrude(amount=p.batt_conn_t)
+    conn.part.label = "batt_spring_conn_ghost"
+    ghosts["batt_conn"] = conn.part
 
     # 2. MCU (Seeed XIAO ESP32S3 / ESP32-C3 SuperMini)
     with BuildPart() as mcu:

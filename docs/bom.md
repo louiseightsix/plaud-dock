@@ -1,6 +1,6 @@
 # Hardware BOM & Physical Budget (Draft)
 
-> Status: **Draft — finalizing BOM is currently blocked on (1) measuring Plaud Note 5V draw when already fully charged (~99–100%) to decide Option A vs. Option B, and (2) checking the on-hand Nokia phone battery's exact model, dimensions, and resting voltage.**
+> Status: **Draft — finalizing BOM is currently blocked on measuring Plaud Note 5V draw when already fully charged (~99–100%) to decide Option A vs. Option B.**
 
 ## Reference Dimensions & Specs — Plaud Note
 
@@ -9,7 +9,7 @@
 - **Thickness:** ~2.99 mm
 - **Weight:** ~30 g
 - **Internal Battery:** 400 mAh
-- **Charging Interface:** Proprietary 4-pin magnetic pads on **back face, bottom center** (DC 5V / 0.5A; ~2 hours full charge)
+- **Charging Interface:** Proprietary 4-pin magnetic pads on **back face, bottom center** (rated DC 5V / 0.5A; **bench-measured active charge: 5V / ~0.2A / ~1W**; ~2 hours full charge)
 - **Status LED:** Solid **purple** while charging, solid **green** when full
 
 ## Target Dock Envelope & Use Case
@@ -24,7 +24,8 @@
 | --- | --- | --- |
 | MCU | **Seeed XIAO ESP32S3** (21 × 17.5 mm, 8 MB PSRAM, onboard LiPo charger) *or* **ESP32-C3 SuperMini** | Both support 2.4 GHz Wi-Fi + BLE 5; **ESP32-C3 SuperMini** already hardware-verified at 260 KB/s w/ 193 KB free heap |
 | Storage | Compact SPI microSD module | Local recording buffer (travel/offline) & `session_id` sync ledger |
-| Battery | **Salvaged Nokia phone Li-ion/LiPo pouch** (e.g., BL-5C/BL-4C class or similar ~5–6 mm flat phone pouch, ~860–1500 mAh, 3.7–3.85 V) | On-hand; verify exact model, dimensions, flat condition, >3.0 V resting voltage, and whether it has a built-in protection circuit (PCM). `3.85 V` HV cells are safe on standard `4.2 V` chargers (~85–90% capacity). *(Fallback: on-hand 18500 LiFePO4 cells — requires a dedicated 3.6 V LiFePO4 charger, locks in Option B, and increases thickness to ~24 mm.)* |
+| Battery | **Nokia BL-5C** (on-hand, measured **53.3 × 33.9 × 5.7 mm**, 3.7 V nominal / 4.2 V full, ~1020 mAh / ~3.8 Wh) | Verified holding charge & flat (5.7 mm); built-in PCM protection; standard 4.2 V Li-ion charger compatible (~1.5–1.8 full Plaud charges). Mounted lengthwise on `-X` side in Draft v0.2 CAD with contacts facing `+Y`. |
+| Battery Contacts | **3-pin spring-loaded battery contact block** (2.5 mm pitch right-angle/leaf-spring, e.g., Nokia BL-5C terminal / AVX / Bourns / Molex 3-pin battery connector) | Keeps BL-5C removable/swappable with zero soldering to the cell; seated in a dedicated 3-sided backstop pocket at `+Y` end of battery bay (`+` and `-` wired, middle `BSI` pin unused). |
 | Power & Trigger | **Option A:** Auto-wake 5V power-bank PMIC (e.g., IP5306/IP5328/SW6106) *or* **Option B:** USB-C LiPo charger + low-Iq 3.3V LDO + GPIO-switched 5V boost + presence sensor | Decided by USB power-meter bench test (see below) |
 | Presence Sensor *(Option B only)* | Hall-effect sensor (e.g., DRV5032) *or* low-force SMD tray microswitch | Wakes ESP32 from deep sleep on drop-in regardless of Plaud battery level |
 | Magnetic Head | Spare OEM Plaud 4-pin magnetic cable (shortened, **5V + GND only**) | Flush-mounted in top face |
@@ -44,7 +45,7 @@ See `docs/architecture.md` for full state-machine and trade-off details. Summary
 - **Cons / Risks:** More discrete boards/wiring and requires physical placement of the presence sensor.
 
 ### USB Power-Meter Bench Test (Before Finalizing Power BOM)
-- [ ] Measure steady Plaud charging current at <80% battery (purple LED)
+- [x] Measure steady Plaud charging current at <80% battery (purple LED): **5 V, ~0.2 A (~1 W)** *(~0.5C for the 400 mAh cell — well above typical ~50 mA PMIC cutoff during active charging, and very easy on a compact 5 V boost + Nokia BL-5C)*
 - [ ] Measure steady Plaud current at 100% full (green LED)
 - [ ] Measure plug-in spike & steady current when re-docking after a 2–5 min recording starting from 100% (~99%)
 - [ ] Verify whether applying 5V automatically wakes idle Plaud BLE advertising (`0x504C`)
