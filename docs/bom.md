@@ -40,7 +40,7 @@ Off-the-shelf USB-C power-bank modules (such as IP5306 boards) have two quirks t
 
 ## Open Mechanical Decisions
 
-- [ ] **Bare vs. cased fit:** Design for the bare Plaud Note, or with its thin MagSafe sleeve/case attached?
-- [ ] **Alignment geometry:** Exact flush footprint relying purely on magnets vs. a ~2–3 mm raised rim/recessed tray for drop-in self-alignment?
-- [ ] **LED visibility:** Include a small cutout or light-pipe so the Plaud Note's charging LED (purple/green) is visible while docked?
+- [x] **Bare vs. cased fit:** Locked in for the **bare Plaud Note** (day-to-day carry is bare; portable drop-on landing pad for desk/nightstand/table/travel).
+- [ ] **Alignment geometry:** Exact flush footprint relying purely on magnets vs. a ~2–3 mm raised rim/recessed tray for one-handed drop-in self-alignment?
+- [ ] **LED visibility:** Include a small cutout or light-pipe so the Plaud Note's charging LED (purple/green) is visible while docked (and keep any dock LED dark while idle on a nightstand)?
 - [ ] **Cable handling:** Shorten & solder a spare OEM magnetic cable inside the enclosure (thinnest) vs. routing an uncut cable?

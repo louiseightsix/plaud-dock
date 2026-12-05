@@ -51,7 +51,8 @@
 
 *Goal: Breadboarded electronics + reliable autonomous sync & charging firmware.*
 
-- [ ] Finalize BOM in `docs/bom.md` (MCU, SPI microSD breakout, 1000–1500 mAh LiPo, USB-C charger + 3.3V LDO + switchable 5V boost, Hall-effect sensor, spare OEM magnetic cable)
+- [ ] Bench-test Plaud Note charging current & BLE wake (USB power meter: current draw at low %, ~98–100%, green-LED full, plug-in spike; confirm if 5V wakes idle BLE) → decide **charge-current auto-wake PMIC** vs **Hall sensor + switched 5V boost**
+- [ ] Finalize BOM in `docs/bom.md` (MCU, SPI microSD breakout, 1000–1500 mAh LiPo, power/trigger circuit, spare OEM magnetic cable)
 - [ ] Document pinout & wiring diagram in `hardware/electronics/`
 - [ ] Breadboard & verify power architecture (3.3V deep-sleep draw, Hall-sensor wake, switched 5V Plaud charging)
 - [x] Scaffold `firmware/` (`esp-idf-svc` + `esp32-nimble` Rust project) importing shared `plaud-protocol` crate (Stage 1 bench prototype compiled for **ESP32-C3 SuperMini**: BLE discovery → Handshake → `OpenWifiReq` → NimBLE teardown → 2.4 GHz Wi-Fi Fast Transfer `:8081` WebSocket streaming check)
@@ -68,7 +69,7 @@
 
 *Goal: Credit-card-footprint (~85.6 × 54.1 mm) printable enclosure housing all verified hardware.*
 
-- [ ] Lock in mechanical choices in `docs/bom.md` (bare vs cased fit, flush vs alignment rim, LED viewing notch, cable routing)
+- [ ] Lock in remaining mechanical choices in `docs/bom.md` (bare Plaud fit locked in; alignment rim, LED viewing notch, cable routing)
 - [ ] Capture caliper measurements of all finalized parts + OEM magnetic head
 - [ ] Set up `build123d` Python environment in `hardware/enclosure/`
 - [ ] Model parametric enclosure (top shell w/ magnetic head pocket & Hall sensor slot, bottom shell, internal battery/PCB mounts, USB-C & microSD cutouts, fasteners/snap-fit)
@@ -88,3 +89,4 @@
 | 2026-12-04 | Lock in **ESP32-S3** (e.g., Seeed XIAO ESP32S3) | Phase 1 verified Plaud Note (`888`) Wi-Fi Fast Transfer hotspot is **2.4 GHz** and BLE is protocol `10` (plaintext) |
 | 2026-12-04 | HMAC-SHA256 signed Worker download route + Resend + pluggable STT | Keeps R2 100% private with HTTP Range playback, zero S3 credentials needed, supports Whisper / Nova-3 / external Parakeet via `STT_PROVIDER` |
 | 2026-12-04 | Stay on Plaud Note firmware `V0095` (protocol `10`) | Verified ~313 KB/s 2.4 GHz Wi-Fi Fast Transfer with zero crypto overhead on ESP32 and no risk of future firmware lock-in; `plaud-protocol` still retains full Protocol `20` support if ever upgraded |
+| 2026-12-05 | **Bare Plaud Note** fit; cord-free portable drop-on dock | Day-to-day carry is bare Plaud; dock sits untethered on desk/nightstand/kitchen table & travels easily; taking Plaud off before recording is expected |
