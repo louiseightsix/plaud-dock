@@ -1,0 +1,85 @@
+# Project Plan & Progress Tracker
+
+> Keep this file updated as tasks complete, decisions lock in, or new blockers emerge.
+
+**Current Phase:** Phase 1 — Plaud Note Protocol Spike (ready to start)
+
+---
+
+## Phase 0 — Repository & Design Baseline ✅
+
+- [x] Initialize monorepo directory layout (`docs/`, `tools/`, `cloud/`, `firmware/`, `hardware/`)
+- [x] Configure `.gitignore` (secrets, audio captures, Rust/Node/Python/ESP-IDF/KiCad build artifacts)
+- [x] Document initial architecture, protocol research, and draft BOM (`docs/`)
+- [x] Lock in firmware stack: **Rust (`esp-idf-svc`)**
+- [x] Lock in CAD stack: **Python (`build123d`)**
+- [x] Add `AGENTS.md` and `.agents/plan.md`
+
+---
+
+## Phase 1 — Plaud Note Protocol Spike (`tools/plaud-probe/`)
+
+*Goal: Pull a real `.ogg` recording from the Plaud Note on a laptop and verify Wi-Fi Fast Transfer requirements before ordering ESP32 hardware.*
+
+- [ ] Inspect public protocol references (`OpenPlod`, `plaude-archiver`) and update `docs/protocol.md` with exact GATT UUIDs, packet framing, and crypto details
+- [ ] Verify whether Plaud Note Wi-Fi Fast Transfer hotspot is **2.4 GHz** (→ ESP32-S3) or **5 GHz** (→ ESP32-C5)
+- [ ] Build shared platform-agnostic Rust protocol crate (`plaud-protocol`) + desktop CLI (`tools/plaud-probe/` using `btleplug`)
+- [ ] Verify BLE connect + encrypted handshake + recording list query on the real Plaud Note
+- [ ] Verify Wi-Fi Fast Transfer trigger & audio download (plus BLE download fallback)
+- [ ] Confirm non-destructive sync tracking (querying recording IDs/timestamps without deleting files from Plaud)
+
+**Unblocks:** MCU selection (ESP32-S3 vs ESP32-C5) in Phase 3.
+
+---
+
+## Phase 2 — Cloudflare Backend (`cloud/`)
+
+*Goal: Working cloud pipeline tested end-to-end with a real `.ogg` recording from Phase 1.*
+
+- [ ] Lock in STT backend: **Workers AI (`whisper-large-v3-turbo` / Deepgram Nova-3)** vs **Parakeet** (external API)
+- [ ] Lock in email provider (Resend / Postmark / Cloudflare Email) and private R2 link strategy (presigned URL vs authenticated Worker route)
+- [ ] Scaffold Wrangler TypeScript project in `cloud/` (`wrangler.toml`, R2 binding, Workflow/Queue binding, secrets template)
+- [ ] Implement authenticated upload Worker (`POST /upload` → stream to private R2 → enqueue async job → immediate `200 OK`)
+- [ ] Implement async transcription job (including chunking strategy if audio > ~25 MB on Whisper)
+- [ ] Implement email formatter & sender (transcript + private R2 audio link)
+- [ ] End-to-end test with a real Plaud `.ogg` file
+
+---
+
+## Phase 3 — Electronics & ESP32 Firmware (`firmware/`, `hardware/electronics/`)
+
+*Goal: Breadboarded electronics + reliable autonomous sync & charging firmware.*
+
+- [ ] Finalize BOM in `docs/bom.md` (MCU, SPI microSD breakout, 1000–1500 mAh LiPo, USB-C charger + 3.3V LDO + switchable 5V boost, Hall-effect sensor, spare OEM magnetic cable)
+- [ ] Document pinout & wiring diagram in `hardware/electronics/`
+- [ ] Breadboard & verify power architecture (3.3V deep-sleep draw, Hall-sensor wake, switched 5V Plaud charging)
+- [ ] Scaffold `firmware/` (`esp-idf-svc` Rust project) importing shared `plaud-protocol` crate
+- [ ] Implement microSD storage + local sync ledger (avoiding duplicate pulls/uploads)
+- [ ] Implement full state machine: wake → charge enable → BLE handshake → Wi-Fi Fast Transfer pull to SD → home Wi-Fi upload to Worker → sleep
+- [ ] Measure real battery life & end-to-end sync timing
+
+**Unblocks:** Final physical dimensions for Phase 4.
+
+---
+
+## Phase 4 — 3D-Printed Enclosure (`hardware/enclosure/`)
+
+*Goal: Credit-card-footprint (~85.6 × 54.1 mm) printable enclosure housing all verified hardware.*
+
+- [ ] Lock in mechanical choices in `docs/bom.md` (bare vs cased fit, flush vs alignment rim, LED viewing notch, cable routing)
+- [ ] Capture caliper measurements of all finalized parts + OEM magnetic head
+- [ ] Set up `build123d` Python environment in `hardware/enclosure/`
+- [ ] Model parametric enclosure (top shell w/ magnetic head pocket & Hall sensor slot, bottom shell, internal battery/PCB mounts, USB-C & microSD cutouts, fasteners/snap-fit)
+- [ ] Export `.step` + `.stl`, test-print fit checks, and iterate tolerances
+- [ ] Final assembly & end-to-end field test
+
+---
+
+## Decision Log
+
+| Date | Decision | Rationale |
+| --- | --- | --- |
+| 2026-12-04 | Wireless sync (BLE + Wi-Fi Fast Transfer), power-only magnetic head | Plaud firmware v2.1+ disables USB mass storage over the 4-pin magnetic port |
+| 2026-12-04 | Firmware in Rust (`esp-idf-svc`) | Full ESP-IDF NimBLE/Wi-Fi/crypto control + shared Rust protocol crate across desktop probe and ESP32 |
+| 2026-12-04 | Enclosure CAD in Python `build123d` | True B-Rep fillets/snap-fits, git-friendly parametric code, exports both `.step` and `.stl` |
+| 2026-12-04 | 3.3V LDO for ESP32 + GPIO-switched 5V boost for Plaud | Avoids IP5306 low-current auto-shutoff quirks and 5V boost quiescent drain during deep sleep |
