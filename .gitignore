@@ -50,9 +50,11 @@ dist/
 
 # ESP32 / Firmware (ESP-IDF, PlatformIO, Rust)
 firmware/build/
+firmware/.embuild/
 firmware/.pio/
 firmware/target/
 firmware/managed_components/
+firmware/sdkconfig
 firmware/sdkconfig.old
 
 # Hardware / CAD build artifacts

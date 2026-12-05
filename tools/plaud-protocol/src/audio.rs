@@ -10,6 +10,7 @@ use chacha20::{
     cipher::{KeyIvInit, StreamCipher, StreamCipherSeek},
     ChaCha20,
 };
+#[cfg(feature = "rsa-crypto")]
 use rsa::{Pkcs1v15Encrypt, RsaPrivateKey};
 
 use crate::{ProtocolError, Result};
@@ -68,6 +69,7 @@ pub fn parse_plaud_header(data: &[u8]) -> Result<PlaudFileHeader> {
 }
 
 /// Decrypt a `PLAUD.AI` version-1 file into playable `.ogg` (Ogg Opus) bytes.
+#[cfg(feature = "rsa-crypto")]
 pub fn decrypt_plaud_file(data: &[u8], private_key: &RsaPrivateKey) -> Result<(PlaudFileHeader, Vec<u8>)> {
     let hdr = parse_plaud_header(data)?;
     if hdr.version != 1 {
@@ -292,7 +294,7 @@ fn ogg_crc32_with_zeroed_field(page: &[u8]) -> u32 {
     crc
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "rsa-crypto"))]
 mod tests {
     use super::*;
     use rand::rngs::OsRng;

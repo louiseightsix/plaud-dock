@@ -7,6 +7,7 @@ use aes_gcm::{
     Aes256Gcm, Nonce as AesNonce,
 };
 use chacha20poly1305::{ChaCha20Poly1305, Nonce as ChaChaNonce};
+#[cfg(feature = "rsa-crypto")]
 use rsa::{
     pkcs1::DecodeRsaPrivateKey, pkcs8::DecodePrivateKey, Pkcs1v15Encrypt, RsaPrivateKey,
 };
@@ -157,6 +158,7 @@ fn decrypt_aead(keys: &SessionKeys, ciphertext: &[u8]) -> Result<Vec<u8>> {
 }
 
 /// Parse an RSA private key from PKCS#8 or PKCS#1 PEM text.
+#[cfg(feature = "rsa-crypto")]
 pub fn parse_rsa_private_key_pem(pem: &str) -> Result<RsaPrivateKey> {
     RsaPrivateKey::from_pkcs8_pem(pem)
         .or_else(|_| RsaPrivateKey::from_pkcs1_pem(pem))
@@ -223,6 +225,7 @@ impl Fe12Collector {
 
 /// Decrypt the 256-byte `0xFE12` session secret using the user's RSA-2048 private key,
 /// verify the embedded `"PLAUD.AI"` check ciphertext, and return a ready BLE `SessionCipher`.
+#[cfg(feature = "rsa-crypto")]
 pub fn unlock_protocol20_secret(
     rsa_ciphertext: &[u8],
     private_key: &RsaPrivateKey,
@@ -266,7 +269,7 @@ pub fn unlock_protocol20_secret(
     Ok(SessionCipher::new_ble(keys))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "rsa-crypto"))]
 mod tests {
     use super::*;
     use rand::rngs::OsRng;
