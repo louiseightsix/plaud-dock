@@ -21,11 +21,11 @@
 
 *Goal: Pull a real `.ogg` recording from the Plaud Note on a laptop and verify Wi-Fi Fast Transfer requirements before ordering ESP32 hardware.*
 
-- [ ] Inspect public protocol references (`OpenPlod`, `plaude-archiver`) and update `docs/protocol.md` with exact GATT UUIDs, packet framing, and crypto details
-- [ ] Verify whether Plaud Note Wi-Fi Fast Transfer hotspot is **2.4 GHz** (→ ESP32-S3) or **5 GHz** (→ ESP32-C5)
-- [ ] Build shared platform-agnostic Rust protocol crate (`plaud-protocol`) + desktop CLI (`tools/plaud-probe/` using `btleplug`)
-- [ ] Verify BLE connect + encrypted handshake + recording list query on the real Plaud Note
-- [ ] Verify Wi-Fi Fast Transfer trigger & audio download (plus BLE download fallback)
+- [x] Inspect public protocol references (`OpenPlod`, `plaude-archiver`, `Plaud-AI/plaud-sdk-public`) and update `docs/protocol.md` with exact GATT UUIDs, packet framing, crypto, and Wi-Fi Fast Transfer WebSocket protocol
+- [ ] Build shared platform-agnostic Rust protocol crate (`plaud-protocol`) + desktop CLI (`tools/plaud-probe/` using `btleplug` + WebSocket server on port `8081`)
+- [ ] Verify BLE scan, protocol version, encrypted handshake, and recording list query on the real Plaud Note (`888`)
+- [ ] Verify `OpenWifiReq` (cmd `10`) and confirm whether the Plaud Note hotspot is **2.4 GHz** (→ ESP32-S3) or **5 GHz** (→ ESP32-C5)
+- [ ] Verify Wi-Fi Fast Transfer download over WebSocket port `8081` (plus BLE download fallback) and decrypt/wrap `.ogg` Opus audio
 - [ ] Confirm non-destructive sync tracking (querying recording IDs/timestamps without deleting files from Plaud)
 
 **Unblocks:** MCU selection (ESP32-S3 vs ESP32-C5) in Phase 3.
