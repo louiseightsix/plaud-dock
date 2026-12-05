@@ -1,6 +1,6 @@
 # Hardware BOM & Physical Budget (Draft)
 
-> Status: **Draft — finalize MCU and power board after Phase 1 protocol verification.**
+> Status: **Draft — finalize MCU and power/trigger circuit after the Plaud Note USB power-meter bench test.**
 
 ## Reference Dimensions & Specs — Plaud Note
 
@@ -12,31 +12,42 @@
 - **Charging Interface:** Proprietary 4-pin magnetic pads on **back face, bottom center** (DC 5V / 0.5A; ~2 hours full charge)
 - **Status LED:** Solid **purple** while charging, solid **green** when full
 
-## Target Dock Envelope
+## Target Dock Envelope & Use Case
 
-- **Footprint:** ~85.6 × 54.1 mm (or +2–3 mm per side if using a recessed alignment rim — TBD)
+- **Use Case:** Pocket-sized, cord-free, battery-powered **drop-on landing pad** for the **bare Plaud Note** (sits loose on a desk, nightstand, or kitchen table; packs easily for travel). Taking the Plaud off the dock before recording is expected.
+- **Footprint:** ~85.6 × 54.1 mm (or +2–3 mm per side if using a recessed alignment tray — TBD)
 - **Target Thickness:** ~15–20 mm total stack-up (e.g., 1.5 mm bottom wall + 6 mm LiPo + 5–7 mm PCB/MCU/SD/magnet pocket + 2 mm top face)
 
 ## Candidate Components
 
 | Subsystem | Candidate Part | Notes |
 | --- | --- | --- |
-| MCU | **Seeed XIAO ESP32S3** (21 × 17.5 mm, 2.4 GHz Wi-Fi + BLE 5 + 8 MB PSRAM) | Locked in after Phase 1 confirmed 2.4 GHz hotspot |
-| Storage | Compact SPI microSD module | Local recording buffer & sync ledger |
-| Battery | Flat LiPo pouch (1000–1500 mAh, ~5–6 mm thick) | ~2–3 full Plaud Note recharges + ESP32 syncs |
-| Power / USB-C | USB-C LiPo charger + 3.3V LDO (MCU) + switchable 5V boost (Plaud) | See power architecture rationale below |
-| Dock Detection | Hall-effect sensor (e.g., DRV5032) | Wakes ESP32 from deep sleep when Plaud snaps on |
-| Magnetic Head | Spare OEM Plaud 4-pin magnetic cable (shortened, 5V + GND only) | Flush-mounted in top face |
+| MCU | **Seeed XIAO ESP32S3** (21 × 17.5 mm, 8 MB PSRAM, onboard LiPo charger) *or* **ESP32-C3 SuperMini** | Both support 2.4 GHz Wi-Fi + BLE 5; **ESP32-C3 SuperMini** already hardware-verified at 260 KB/s w/ 193 KB free heap |
+| Storage | Compact SPI microSD module | Local recording buffer (travel/offline) & `session_id` sync ledger |
+| Battery | Flat LiPo pouch (1000–1500 mAh, ~5–6 mm thick) | ~2–3 full Plaud Note recharges + weeks of cord-free standby |
+| Power & Trigger | **Option A:** Auto-wake 5V power-bank PMIC (e.g., IP5306/IP5328/SW6106) *or* **Option B:** USB-C LiPo charger + low-Iq 3.3V LDO + GPIO-switched 5V boost + presence sensor | Decided by USB power-meter bench test (see below) |
+| Presence Sensor *(Option B only)* | Hall-effect sensor (e.g., DRV5032) *or* low-force SMD tray microswitch | Wakes ESP32 from deep sleep on drop-in regardless of Plaud battery level |
+| Magnetic Head | Spare OEM Plaud 4-pin magnetic cable (shortened, **5V + GND only**) | Flush-mounted in top face |
 
-## Power Architecture Rationale
+## Power & Dock-Trigger Options (Pending Bench Test)
 
-Off-the-shelf USB-C power-bank modules (such as IP5306 boards) have two quirks that complicate an always-ready dock:
-1. **Low-current auto-shutoff (~50–80 mA):** Good for stopping charging once the Plaud is full, but often requires a physical button press to wake the 5V output when the Plaud is set down, and can drop power to the ESP32 when idle.
-2. **Boost converter quiescent drain:** Keeping a 5V boost rail continuously enabled drains the LiPo in days instead of weeks.
+See `docs/architecture.md` for full state-machine and trade-off details. Summary of the two candidates:
 
-**Preferred architecture:**
-- Power the ESP32 from a low-quiescent-current **3.3V LDO** directly off the LiPo (via a USB-C charger with load-sharing/power-path) so the MCU can stay in **deep sleep** for weeks.
-- Gate a dedicated **5V boost converter** (feeding the Plaud magnetic head) with a GPIO-controlled load switch / MOSFET, enabled by the ESP32 when the Hall-effect sensor detects the Plaud Note docked.
+### Option A — Charge-Current Auto-Wake (Power-Bank PMIC)
+- **How it works:** A single auto-wake power-bank board boosts the LiPo to 5V only when a load (the Plaud) connects, booting the ESP32 directly. Once the ESP32 sleeps and the Plaud hits 100%, total draw falls below ~50 mA and the PMIC shuts 5V off completely (**0 µA idle**).
+- **Pros:** Minimum part count/wiring, 0 µA standby, automatic full-charge shutoff.
+- **Cons / Risks:** May fail to wake when re-docking after a quick 2–5 min note at ~98–99% Plaud battery; stays continuously powered while the dock itself is plugged into USB-C; cannot wake on a timer to retry travel uploads once back home.
+
+### Option B — Always-On 3.3V LDO + Presence Trigger + Switched 5V Boost
+- **How it works:** ESP32 runs off a low-Iq 3.3V LDO in deep sleep (~15–25 µA). A hidden Hall sensor (or tray microswitch) wakes the ESP32 on every drop-in; the ESP32 gates a dedicated 5V boost converter to the Plaud magnetic head (holding it on in deep sleep via GPIO hold while charging, then turning it off when full or lifted).
+- **Pros:** 100% reliable trigger even at 99–100% Plaud battery; works identically on LiPo or USB-C; can skip charging when Plaud is already near full; supports periodic upload retries when returning from travel.
+- **Cons / Risks:** More discrete boards/wiring and requires physical placement of the presence sensor.
+
+### USB Power-Meter Bench Test (Before Finalizing Power BOM)
+- [ ] Measure steady Plaud charging current at <80% battery (purple LED)
+- [ ] Measure steady Plaud current at 100% full (green LED)
+- [ ] Measure plug-in spike & steady current when re-docking after a 2–5 min recording starting from 100% (~99%)
+- [ ] Verify whether applying 5V automatically wakes idle Plaud BLE advertising (`0x504C`)
 
 ## Open Mechanical Decisions
 

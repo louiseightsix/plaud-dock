@@ -85,7 +85,7 @@
 | 2026-12-04 | Wireless sync (BLE + Wi-Fi Fast Transfer), power-only magnetic head | Plaud firmware v2.1+ disables USB mass storage over the 4-pin magnetic port |
 | 2026-12-04 | Firmware in Rust (`esp-idf-svc`) | Full ESP-IDF NimBLE/Wi-Fi/crypto control + shared Rust protocol crate across desktop probe and ESP32 |
 | 2026-12-04 | Enclosure CAD in Python `build123d` | True B-Rep fillets/snap-fits, git-friendly parametric code, exports both `.step` and `.stl` |
-| 2026-12-04 | 3.3V LDO for ESP32 + GPIO-switched 5V boost for Plaud | Avoids IP5306 low-current auto-shutoff quirks and 5V boost quiescent drain during deep sleep |
+| 2026-12-04 | 3.3V LDO + GPIO-switched 5V boost *(baseline; being compared against Option A auto-wake PMIC)* | Baseline avoids IP5306 ~99% wake misses and USB-C quirks; pending USB power-meter bench test against an auto-wake power-bank PMIC (see `docs/architecture.md`) |
 | 2026-12-04 | Lock in **ESP32-S3** (e.g., Seeed XIAO ESP32S3) | Phase 1 verified Plaud Note (`888`) Wi-Fi Fast Transfer hotspot is **2.4 GHz** and BLE is protocol `10` (plaintext) |
 | 2026-12-04 | HMAC-SHA256 signed Worker download route + Resend + pluggable STT | Keeps R2 100% private with HTTP Range playback, zero S3 credentials needed, supports Whisper / Nova-3 / external Parakeet via `STT_PROVIDER` |
 | 2026-12-04 | Stay on Plaud Note firmware `V0095` (protocol `10`) | Verified ~313 KB/s 2.4 GHz Wi-Fi Fast Transfer with zero crypto overhead on ESP32 and no risk of future firmware lock-in; `plaud-protocol` still retains full Protocol `20` support if ever upgraded |

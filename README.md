@@ -4,17 +4,18 @@ A custom 3D-printed portable charging and autonomous offload dock for the **Plau
 
 ## Goals
 
-- **Form factor:** Same footprint as the Plaud Note (~85.6 × 54.1 mm), thicker to house electronics and battery.
-- **Power:** Internal LiPo battery, USB-C charging input, and integrated Plaud 4-pin magnetic charging head.
+- **Form factor & use case:** Pocket-sized, cord-free, battery-powered **drop-on landing pad** for the **bare Plaud Note** (~85.6 × 54.1 mm footprint, ~15–20 mm thick)—sits untethered on a desk, nightstand, or kitchen table and packs easily for travel.
+- **Interaction model:** Take the bare Plaud off the dock to record, then drop it back onto the dock when done—charging and wireless offload start automatically with no buttons.
+- **Power:** Internal LiPo battery (1000–1500 mAh), USB-C recharging input, and flush-mounted OEM 4-pin magnetic charging head (**5V + GND only**).
 - **Autonomous sync (ESP32):**
-  1. Detect when the Plaud Note is docked (Hall-effect sensor wakes ESP32 from deep sleep).
-  2. Connect to the Plaud Note over BLE and trigger Wi-Fi Fast Transfer (or BLE download fallback).
-  3. Pull new recordings onto a local microSD card.
+  1. Detect when the Plaud Note is dropped onto the dock (evaluating **charge-current auto-wake PMIC** vs. **Hall-effect / presence trigger + switched 5V boost** via bench test; see `docs/architecture.md`).
+  2. Connect to the Plaud Note over BLE and trigger 2.4 GHz Wi-Fi Fast Transfer.
+  3. Pull new recordings onto a local microSD card (non-destructive; also buffers recordings during travel).
   4. Connect to home Wi-Fi and upload recordings to a Cloudflare Worker.
 - **Cloud pipeline (Cloudflare):**
-  1. Store raw audio in **Cloudflare R2**.
-  2. Transcribe asynchronously via **Whisper** (Workers AI) or **Parakeet** (external inference).
-  3. Email the transcript along with a private link to the recording on R2.
+  1. Store raw audio in private **Cloudflare R2**.
+  2. Transcribe asynchronously via **Whisper / Deepgram Nova-3** (Workers AI) or **Parakeet** (external inference).
+  3. Email the transcript (via Resend) along with a signed private link to the recording on R2.
 
 ## Repository Structure
 
@@ -22,11 +23,12 @@ A custom 3D-printed portable charging and autonomous offload dock for the **Plau
 plaud-dock/
 ├── docs/                     # Architecture, Plaud protocol notes, BOM & wiring
 ├── tools/
-│   └── plaud-probe/          # Host-side Python spike for BLE / Wi-Fi Fast Transfer
+│   ├── plaud-protocol/       # Shared platform-agnostic Rust protocol crate
+│   └── plaud-probe/          # Host-side Rust CLI for BLE / Wi-Fi Fast Transfer
 ├── cloud/                    # Cloudflare Worker + R2 + Workflow + STT + Email
-├── firmware/                 # ESP32 firmware
+├── firmware/                 # ESP32 Rust firmware (esp-idf-svc)
 └── hardware/
-    ├── enclosure/            # 3D-printable CAD + exported STEP/STL models
+    ├── enclosure/            # 3D-printable build123d CAD + exported STEP/STL models
     └── electronics/          # Wiring diagrams & schematics
 ```
 
