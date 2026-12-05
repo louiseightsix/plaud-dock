@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | MCU | **Seeed XIAO ESP32S3** (21 × 17.5 mm, 8 MB PSRAM, onboard LiPo charger) *or* **ESP32-C3 SuperMini** | Both support 2.4 GHz Wi-Fi + BLE 5; **ESP32-C3 SuperMini** already hardware-verified at 260 KB/s w/ 193 KB free heap |
 | Storage | Compact SPI microSD module | Local recording buffer (travel/offline) & `session_id` sync ledger |
-| Battery | Flat LiPo pouch (1000–1500 mAh, ~5–6 mm thick) | ~2–3 full Plaud Note recharges + weeks of cord-free standby |
+| Battery | **Salvaged Nokia phone Li-ion/LiPo pouch** (e.g., BL-5C/BL-4C class or similar ~5–6 mm flat phone pouch, ~860–1500 mAh, 3.7–3.85 V) | On-hand; verify exact model, dimensions, flat condition, and >3.0 V resting voltage; compatible with standard 4.2 V LiPo chargers |
 | Power & Trigger | **Option A:** Auto-wake 5V power-bank PMIC (e.g., IP5306/IP5328/SW6106) *or* **Option B:** USB-C LiPo charger + low-Iq 3.3V LDO + GPIO-switched 5V boost + presence sensor | Decided by USB power-meter bench test (see below) |
 | Presence Sensor *(Option B only)* | Hall-effect sensor (e.g., DRV5032) *or* low-force SMD tray microswitch | Wakes ESP32 from deep sleep on drop-in regardless of Plaud battery level |
 | Magnetic Head | Spare OEM Plaud 4-pin magnetic cable (shortened, **5V + GND only**) | Flush-mounted in top face |

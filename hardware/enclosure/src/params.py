@@ -91,11 +91,11 @@ class DockParams:
     rib_t: float = 1.2               # [DESIGN] Organizer rib wall thickness
     rib_h: float = 2.6               # [DESIGN] Organizer rib height above cavity floor
 
-    # LiPo pouch bay (sideways 603450 / 603550 ~1100-1500 mAh)
-    lipo_bay_w: float = 50.6         # [DRAFT_ESTIMATE] X (fits 50 mm pouch length)
-    lipo_bay_l: float = 36.0         # [DRAFT_ESTIMATE] Y (fits 34-35 mm pouch width)
+    # LiPo/Li-ion pouch bay (on-hand Nokia phone cell, e.g. BL-5C/BL-4C class or similar slim pouch)
+    lipo_bay_w: float = 50.6         # [DRAFT_ESTIMATE] X (measure on-hand Nokia cell)
+    lipo_bay_l: float = 36.0         # [DRAFT_ESTIMATE] Y (measure on-hand Nokia cell)
     lipo_bay_y: float = -17.5        # [DESIGN] Y center (-35.5 to +0.5)
-    lipo_ghost_t: float = 6.0        # [DRAFT_ESTIMATE] 6 mm flat LiPo pouch
+    lipo_ghost_t: float = 6.0        # [DRAFT_ESTIMATE] ~4.5-6.0 mm flat phone cell
 
     # MCU bay (Seeed XIAO ESP32S3 21x17.5 or ESP32-C3 SuperMini 22.5x18)
     mcu_bay_w: float = 22.8          # [DRAFT_ESTIMATE] X

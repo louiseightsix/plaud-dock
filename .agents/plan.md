@@ -72,7 +72,7 @@
 - [x] Lock in mechanical choices in `docs/bom.md` (bare Plaud fit, shallow `1.8 mm` recessed tray w/ twin finger scoops, 4× bottom M2 countersunk screws, USB-C only external port)
 - [x] Set up `build123d` Python environment in `hardware/enclosure/` (`uv` + Python 3.12 + automated B-Rep interference checks + Z-buffer studio preview renderer)
 - [x] Model quick draft v0.1 parametric enclosure (`bottom_tub`, `top_tray`, `mag_retainer`, `60.1 × 91.6 × 17.4 mm`, support-free 2-piece split) and export initial `.step` + `.stl` + preview renders
-- [ ] Capture caliper measurements of all finalized parts + OEM magnetic head and update `# [DRAFT_ESTIMATE]` values in `hardware/enclosure/src/params.py`
+- [ ] Capture caliper measurements of all finalized parts + OEM magnetic head + on-hand Nokia phone battery cell, and update `# [DRAFT_ESTIMATE]` values in `hardware/enclosure/src/params.py`
 - [ ] Test-print fit checks (`top_tray` first for Plaud & magnetic head alignment) and iterate tolerances
 - [ ] Final assembly & end-to-end field test
 
@@ -89,4 +89,5 @@
 | 2026-12-04 | Lock in **ESP32-S3** (e.g., Seeed XIAO ESP32S3) | Phase 1 verified Plaud Note (`888`) Wi-Fi Fast Transfer hotspot is **2.4 GHz** and BLE is protocol `10` (plaintext) |
 | 2026-12-04 | HMAC-SHA256 signed Worker download route + Resend + pluggable STT | Keeps R2 100% private with HTTP Range playback, zero S3 credentials needed, supports Whisper / Nova-3 / external Parakeet via `STT_PROVIDER` |
 | 2026-12-04 | Stay on Plaud Note firmware `V0095` (protocol `10`) | Verified ~313 KB/s 2.4 GHz Wi-Fi Fast Transfer with zero crypto overhead on ESP32 and no risk of future firmware lock-in; `plaud-protocol` still retains full Protocol `20` support if ever upgraded |
-| 2026-12-05 | **Bare Plaud Note** fit; cord-free portable drop-on dock | Day-to-day carry is bare Plaud; dock sits untethered on desk/nightstand/kitchen table & travels easily; taking Plaud off before recording is expected |
+| 2026-12-05 | **Bare Plaud Note** fit; cord-free portable drop-on dock | Day-to-day carry is bare Plaud; dock sits untethered on desk/nightstand/table & travels easily; taking Plaud off before recording is expected |
+| 2026-12-05 | **Flat Nokia phone Li-ion/LiPo pouch** (on-hand, or similar slim pouch) | Keeps dock slim (~17 mm vs ~24 mm for 18500 LiFePO4) and compatible with standard 4.2 V LiPo chargers; exact model & caliper dimensions TBD |
