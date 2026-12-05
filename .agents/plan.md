@@ -2,7 +2,7 @@
 
 > Keep this file updated as tasks complete, decisions lock in, or new blockers emerge.
 
-**Current Phase:** Phase 1 — Plaud Note Protocol Spike (ready to start)
+**Current Phase:** Phase 2 — Cloudflare Backend (scaffolded & unit-tested; ready for real-recording test & deploy) + Phase 3 — Electronics & ESP32-S3 Firmware (unblocked!)
 
 ---
 
@@ -23,12 +23,13 @@
 
 - [x] Inspect public protocol references (`OpenPlod`, `plaude-archiver`, `Plaud-AI/plaud-sdk-public`) and update `docs/protocol.md` with exact GATT UUIDs, packet framing, crypto, and Wi-Fi Fast Transfer WebSocket protocol
 - [x] Build shared platform-agnostic Rust protocol crate (`tools/plaud-protocol/`) + desktop CLI (`tools/plaud-probe/` using `btleplug` + WebSocket server on port `8081`)
-- [ ] Verify BLE scan, protocol version, encrypted handshake, and recording list query on the real Plaud Note (`888`)
-- [ ] Verify `OpenWifiReq` (cmd `10`) and confirm whether the Plaud Note hotspot is **2.4 GHz** (→ ESP32-S3) or **5 GHz** (→ ESP32-C5)
-- [ ] Verify Wi-Fi Fast Transfer download over WebSocket port `8081` (plus BLE download fallback) and decrypt/wrap `.ogg` Opus audio
+- [x] Verify BLE scan, protocol version (`10`, plaintext BLE), and handshake on the real Plaud Note (`888`)
+- [x] Verify `OpenWifiReq` (cmd `10`) and confirm Plaud Note hotspot is **2.4 GHz** → **ESP32-S3 locked in!**
+- [x] Verify outbound Wi-Fi Fast Transfer WebSocket (`192.168.84.1` → `:8081`) handshake and file list query
+- [ ] Pull a real test recording over Wi-Fi Fast Transfer (and BLE fallback) and verify playable `.ogg` Opus output
 - [ ] Confirm non-destructive sync tracking (querying recording IDs/timestamps without deleting files from Plaud)
 
-**Unblocks:** MCU selection (ESP32-S3 vs ESP32-C5) in Phase 3.
+**Unblocked:** MCU selection locked in as **ESP32-S3** (2.4 GHz Wi-Fi + BLE 5).
 
 ---
 
@@ -36,13 +37,13 @@
 
 *Goal: Working cloud pipeline tested end-to-end with a real `.ogg` recording from Phase 1.*
 
-- [ ] Lock in STT backend: **Workers AI (`whisper-large-v3-turbo` / Deepgram Nova-3)** vs **Parakeet** (external API)
-- [ ] Lock in email provider (Resend / Postmark / Cloudflare Email) and private R2 link strategy (presigned URL vs authenticated Worker route)
-- [ ] Scaffold Wrangler TypeScript project in `cloud/` (`wrangler.toml`, R2 binding, Workflow/Queue binding, secrets template)
-- [ ] Implement authenticated upload Worker (`POST /upload` → stream to private R2 → enqueue async job → immediate `200 OK`)
-- [ ] Implement async transcription job (including chunking strategy if audio > ~25 MB on Whisper)
-- [ ] Implement email formatter & sender (transcript + private R2 audio link)
-- [ ] End-to-end test with a real Plaud `.ogg` file
+- [x] Lock in private R2 link strategy: **HMAC-SHA256 signed Worker download route** (`GET /recordings/:key?exp=...&sig=...`, HTTP `Range` support)
+- [x] Lock in email provider (**Resend** HTTP API) and pluggable STT architecture (**Workers AI Whisper / Deepgram Nova-3 / external Parakeet** via `STT_PROVIDER`)
+- [x] Scaffold Wrangler TypeScript project in `cloud/` (`wrangler.jsonc`, R2 binding, Workflow binding, Workers AI binding, `.dev.vars.example`)
+- [x] Implement authenticated upload Worker (`POST /upload` → stream to private R2 → deduplicate → enqueue Workflow → immediate `200 OK`)
+- [x] Implement `TranscribeRecordingWorkflow` (R2 read → transcribe → persist `.txt`/`.json` to R2 → sign private link → Resend email)
+- [x] Verify TypeScript typecheck, Vitest unit tests (5/5), and Wrangler bundle dry-run
+- [ ] Create R2 bucket, set Cloudflare secrets, deploy, and end-to-end test with a real Plaud `.ogg` file
 
 ---
 
@@ -83,3 +84,5 @@
 | 2026-12-04 | Firmware in Rust (`esp-idf-svc`) | Full ESP-IDF NimBLE/Wi-Fi/crypto control + shared Rust protocol crate across desktop probe and ESP32 |
 | 2026-12-04 | Enclosure CAD in Python `build123d` | True B-Rep fillets/snap-fits, git-friendly parametric code, exports both `.step` and `.stl` |
 | 2026-12-04 | 3.3V LDO for ESP32 + GPIO-switched 5V boost for Plaud | Avoids IP5306 low-current auto-shutoff quirks and 5V boost quiescent drain during deep sleep |
+| 2026-12-04 | Lock in **ESP32-S3** (e.g., Seeed XIAO ESP32S3) | Phase 1 verified Plaud Note (`888`) Wi-Fi Fast Transfer hotspot is **2.4 GHz** and BLE is protocol `10` (plaintext) |
+| 2026-12-04 | HMAC-SHA256 signed Worker download route + Resend + pluggable STT | Keeps R2 100% private with HTTP Range playback, zero S3 credentials needed, supports Whisper / Nova-3 / external Parakeet via `STT_PROVIDER` |

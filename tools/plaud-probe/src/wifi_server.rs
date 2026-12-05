@@ -39,6 +39,7 @@ pub async fn run_wifi_fast_transfer_server(
     filter_session: Option<u32>,
     limit: Option<usize>,
     list_only: bool,
+    debug: bool,
 ) -> Result<Vec<PulledWifiRecording>> {
     let bind_addr = format!("0.0.0.0:{port}");
     let listener = TcpListener::bind(&bind_addr)
@@ -71,6 +72,7 @@ pub async fn run_wifi_fast_transfer_server(
         ws: &mut tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>,
         cipher: &mut Option<SessionCipher>,
         timeout: Duration,
+        debug: bool,
     ) -> Result<WifiPdu> {
         loop {
             let msg = tokio::time::timeout(timeout, ws.next())
@@ -81,6 +83,14 @@ pub async fn run_wifi_fast_transfer_server(
             match msg {
                 Message::Binary(data) => {
                     let pdu = wifi::decode_ws_message(&data, cipher.as_mut())?;
+                    if debug && pdu.msg_type != msg_type::FILE_SYNC_CONTENT {
+                        println!(
+                            "  [WS <- type={}] json={} bin={}B",
+                            pdu.msg_type,
+                            pdu.json,
+                            pdu.binary.len()
+                        );
+                    }
                     if pdu.msg_type == msg_type::HEARTBEAT {
                         if let Ok(ping) = serde_json::from_value::<HeartbeatPing>(pdu.json.clone()) {
                             println!(
@@ -109,7 +119,7 @@ pub async fn run_wifi_fast_transfer_server(
     }
 
     // 1. Wait for SayHello (type 2), then send HandshakeRequest (type 1)
-    let first = recv_pdu(&mut ws, &mut cipher, Duration::from_secs(30)).await?;
+    let first = recv_pdu(&mut ws, &mut cipher, Duration::from_secs(30), debug).await?;
     if first.msg_type == msg_type::SAY_HELLO {
         let hello: SayHello = serde_json::from_value(first.json.clone())?;
         println!(
@@ -132,7 +142,7 @@ pub async fn run_wifi_fast_transfer_server(
     .await?;
 
     // 2. Wait for HandshakeResponse (type 1)
-    let hs_pdu = recv_pdu(&mut ws, &mut cipher, Duration::from_secs(20)).await?;
+    let hs_pdu = recv_pdu(&mut ws, &mut cipher, Duration::from_secs(20), debug).await?;
     if hs_pdu.msg_type != msg_type::HANDSHAKE {
         bail!(
             "expected HandshakeResponse (type 1), got type {}: {}",
@@ -156,7 +166,7 @@ pub async fn run_wifi_fast_transfer_server(
     )
     .await?;
 
-    let list_pdu = recv_pdu(&mut ws, &mut cipher, Duration::from_secs(20)).await?;
+    let list_pdu = recv_pdu(&mut ws, &mut cipher, Duration::from_secs(20), debug).await?;
     if list_pdu.msg_type != msg_type::GET_FILE_LIST {
         bail!(
             "expected FileListResponse (type 11), got type {}: {}",
@@ -205,7 +215,7 @@ pub async fn run_wifi_fast_transfer_server(
         let started = std::time::Instant::now();
 
         loop {
-            let pdu = recv_pdu(&mut ws, &mut cipher, Duration::from_secs(30)).await?;
+            let pdu = recv_pdu(&mut ws, &mut cipher, Duration::from_secs(30), debug).await?;
             match pdu.msg_type {
                 msg_type::FILE_SYNC => {
                     let st: FileSyncStatusRsp = serde_json::from_value(pdu.json)?;

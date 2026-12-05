@@ -292,6 +292,7 @@ async fn main() -> Result<()> {
                 session,
                 Some(limit),
                 list_only,
+                debug,
             )
             .await?;
 

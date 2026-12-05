@@ -1,0 +1,16 @@
+# Copy to `.dev.vars` for local `wrangler dev`, or set in production via `wrangler secret put <NAME>`.
+# NEVER commit `.dev.vars` or real secrets!
+
+# Bearer token sent by the ESP32 dock in `Authorization: Bearer <token>` on POST /upload
+INGEST_API_TOKEN=replace-with-long-random-hex-token
+
+# HMAC-SHA256 secret used to sign private GET /recordings/<key>?exp=...&sig=... URLs
+DOWNLOAD_SIGNING_SECRET=replace-with-another-long-random-hex-secret
+
+# Resend API key for sending transcript + recording link emails (https://resend.com)
+RESEND_API_KEY=re_replace_me
+
+# Optional: only needed if STT_PROVIDER="parakeet" (OpenAI-compatible /v1/audio/transcriptions endpoint)
+PARAKEET_API_URL=https://your-parakeet-endpoint.example.com/v1/audio/transcriptions
+PARAKEET_API_KEY=replace-if-using-parakeet
+PARAKEET_MODEL=nvidia/parakeet-tdt-0.6b-v2

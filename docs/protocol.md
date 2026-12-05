@@ -24,13 +24,19 @@ Although the Plaud Note's proprietary 4-pin magnetic cable carries data pins and
 | Write Characteristic (app → device) | `00002bb1-0000-1000-8000-00805f9b34fb` (`0x2BB1`) |
 | Battery Service / Level | `0x180F` / `0x2A19` |
 
-### Manufacturer Data (`0x005D`)
-Layout: `[company u16 LE][n][project, n bytes][L][version, L bytes][S][serial, S bytes][proto_ver u16 LE]`
+### Manufacturer Data (`0x0059` Nordic on Original Plaud Note / `0x005D` on Note Pro)
+Layout (with leading 2-byte company ID):
+`[company u16 LE][n=2][project u16 LE][L=4][version 4B][S][serial, S bytes][proto_ver u16 LE @ offset 20]`
 - Model codes (first 3 digits of uppercase-hex serial): **`888` = Plaud Note**, `881` = Note Pro, `880` = NotePin, `882` = NotePin S, `860` = Plaud One.
-- **Original Plaud Note (`888`) detail:** Serial length `S = 9` bytes (18 hex chars), vs 8 bytes on Note Pro. Always read `S` from the length byte rather than hardcoding 8 bytes.
+- **Verified on our Plaud Note (`888`, 2026-12-04):**
+  - Company ID `0x0059`, 9-byte serial (`S = 9`, 18 hex chars starting with `888`).
+  - `protocol_version = 10` (`0x000A` at offset 18–19 after company ID → **plaintext BLE**, no protocol-20 RSA pre-handshake needed).
+  - `HandShakeRsp`: `port_version=10`, `channels=1`, `wifi_supported=true`, `ogg_audio=false` (bare 80-byte Opus frames wrapped in Ogg).
+  - `OpenWifiReq` (cmd `10`) succeeded (`010a0000`, status `0`), opening a **2.4 GHz** hotspot using the fallback credentials (`SSID = "Plaud" + last4(serial)`, `password = last8(serial)`).
+  - Plaud Note (`192.168.84.1`) connected outbound to our WebSocket server on port `8081` and completed `SayHello` → `Handshake` → `GetFileList`.
 - Protocol version (`proto_ver`):
-  - `< 20`: Plaintext BLE protocol.
-  - `20`: RSA-2048 pre-handshake + ChaCha20-Poly1305 session (confirmed on original Plaud Note `888` and Note Pro `881`).
+  - `< 20`: Plaintext BLE protocol (**our Plaud Note uses `10`**).
+  - `20`: RSA-2048 pre-handshake + ChaCha20-Poly1305 session (newer firmware / Note Pro `881`).
   - `30`: ECDH P-256 (`0xFE30`) + AES-GCM / ChaCha20-Poly1305 (Plaud One).
 
 ---
@@ -170,8 +176,8 @@ Both BLE and Wi-Fi Fast Transfer return the raw on-device `PLAUD.AI` encrypted f
 
 - [x] Map BLE GATT UUIDs, packet framing, protocol-20 unlock, and `PLAUD.AI` decryption from public references
 - [x] Map Wi-Fi Fast Transfer (`OpenWifiReq` cmd 10 + WebSocket port `8081` framing & encryption) from official SDK
-- [ ] Scan our real Plaud Note (`888`) over BLE — confirm actual `proto_ver`, 9-byte serial, and `wifi` capability flag
-- [ ] Provision one-time offline key material (`bindToken`, `sn_signature`, RSA keypair) locally (gitignored!)
-- [ ] Verify BLE connect + handshake + session list + recording pull & decrypt to playable `.ogg`
-- [ ] Verify `OpenWifiReq` (cmd 10) → confirm hotspot frequency band (**2.4 GHz vs 5 GHz**) → test WebSocket port `8081` transfer end-to-end
+- [x] Scan our real Plaud Note (`888`) over BLE — confirmed `proto_ver=10` (plaintext), 9-byte serial, `wifi_supported=true`, `ogg_audio=false`
+- [x] Provision one-time offline key material (`bindToken`, `sn_signature`, RSA keypair) locally (gitignored)
+- [x] Verify `OpenWifiReq` (cmd 10) → confirmed **2.4 GHz** hotspot (`Plaud<last4>` / `<last8>`) → verified outbound WebSocket `:8081` handshake & file list from `192.168.84.1`
+- [ ] Pull a test recording over Wi-Fi Fast Transfer (and BLE fallback) and verify playable `.ogg` Opus output
 - [ ] Confirm non-destructive sync tracking by `session_id` without deleting recordings from the Plaud Note

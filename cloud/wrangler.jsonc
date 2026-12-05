@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "plaud-dock-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-01-15",
+  "observability": {
+    "enabled": true
+  },
+  "r2_buckets": [
+    {
+      "binding": "RECORDINGS",
+      "bucket_name": "plaud-dock-recordings"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  },
+  "workflows": [
+    {
+      "name": "plaud-transcribe-workflow",
+      "binding": "TRANSCRIBE_WORKFLOW",
+      "class_name": "TranscribeRecordingWorkflow"
+    }
+  ],
+  "vars": {
+    // "workers-ai-whisper" | "workers-ai-nova3" | "parakeet"
+    "STT_PROVIDER": "workers-ai-whisper",
+    "WHISPER_MODEL": "@cf/openai/whisper-large-v3-turbo",
+    "NOVA3_MODEL": "@cf/deepgram/nova-3",
+    // Signed link TTL in emails (default: 7 days)
+    "SIGNED_URL_TTL_SECONDS": "604800",
+    // Public base URL of this Worker (override in Cloudflare dashboard or here after deploy)
+    "PUBLIC_BASE_URL": "https://plaud-dock-worker.your-subdomain.workers.dev",
+    "EMAIL_FROM": "Plaud Dock <dock@yourdomain.com>",
+    "EMAIL_TO": "you@yourdomain.com"
+  }
+}

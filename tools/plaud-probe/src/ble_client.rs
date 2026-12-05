@@ -346,10 +346,24 @@ impl PlaudBleSession {
 
     async fn run_handshake(&mut self, bind_token: &str) -> Result<()> {
         let pkt = ble::build_handshake(bind_token, self.port_version, false);
-        self.send_packet(&pkt).await?;
-        let mut rsp = self
-            .recv_cmd(&[cmd::HANDSHAKE, cmd::GET_SSN], Duration::from_secs(10))
-            .await?;
+        let mut rsp = None;
+        for attempt in 1..=2 {
+            self.send_packet(&pkt).await?;
+            match self
+                .recv_cmd(&[cmd::HANDSHAKE, cmd::GET_SSN], Duration::from_secs(5))
+                .await
+            {
+                Ok(p) => {
+                    rsp = Some(p);
+                    break;
+                }
+                Err(_) if attempt == 1 => {
+                    eprintln!("  No handshake reply on attempt 1 (MTU settle); retrying...");
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        let mut rsp = rsp.expect("handshake response");
         if ble::response_cmd(&rsp) == Some(cmd::GET_SSN) {
             println!("Device requested second handshake (GET_SSN)...");
             let pkt2 = ble::build_handshake(bind_token, self.port_version, true);

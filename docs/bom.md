@@ -21,7 +21,7 @@
 
 | Subsystem | Candidate Part | Notes |
 | --- | --- | --- |
-| MCU | Seeed XIAO ESP32S3 (2.4 GHz, Xtensa) or ESP32-C5 (2.4/5 GHz, RISC-V) | Pending Phase 1 Wi-Fi band check |
+| MCU | **Seeed XIAO ESP32S3** (21 × 17.5 mm, 2.4 GHz Wi-Fi + BLE 5 + 8 MB PSRAM) | Locked in after Phase 1 confirmed 2.4 GHz hotspot |
 | Storage | Compact SPI microSD module | Local recording buffer & sync ledger |
 | Battery | Flat LiPo pouch (1000–1500 mAh, ~5–6 mm thick) | ~2–3 full Plaud Note recharges + ESP32 syncs |
 | Power / USB-C | USB-C LiPo charger + 3.3V LDO (MCU) + switchable 5V boost (Plaud) | See power architecture rationale below |

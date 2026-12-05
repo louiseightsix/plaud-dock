@@ -43,13 +43,13 @@ Because the firmware uses **Rust (`esp-idf-svc`)**, we can implement the Plaud p
 
 ## Locked-In Stack Choices
 
-- **Firmware:** Rust (`esp-idf-svc` on ESP-IDF) — allows sharing protocol/crypto logic cleanly with host-side tooling and community Rust references like `OpenPlod`.
-  - *Toolchain note:* **ESP32-C5** (RISC-V, dual-band 2.4/5 GHz) uses upstream Rust RISC-V targets, whereas **ESP32-S3** (Xtensa, 2.4 GHz only) requires the `espup` Xtensa Rust toolchain.
+- **MCU:** **ESP32-S3** (e.g., Seeed XIAO ESP32S3) — Phase 1 verified the Plaud Note's Wi-Fi Fast Transfer hotspot runs on **2.4 GHz** (and protocol `10` plaintext BLE), so ESP32-S3's 2.4 GHz Wi-Fi + BLE 5 + ample RAM/PSRAM is a clean fit.
+- **Firmware:** Rust (`esp-idf-svc` on ESP-IDF) — imports the shared `tools/plaud-protocol/` crate directly.
 - **Enclosure CAD:** Python `build123d` — parametric B-Rep CAD exporting both `.step` and `.stl`.
+- **Private R2 Audio Link:** HMAC-SHA256 signed Worker download URL (`GET /recordings/:key?exp=...&sig=...`) with HTTP `Range` support — keeps the R2 bucket 100% private with zero S3 API keys required.
+- **Cloud STT & Email:** Pluggable STT in `cloud/` defaulting to **Workers AI (`@cf/openai/whisper-large-v3-turbo`)** with built-in adapters for **Deepgram Nova-3** (Workers AI) and external **Parakeet**; email via **Resend** HTTP API.
 
 ## Open Decisions
 
-- [ ] Plaud Note Wi-Fi Fast Transfer band: **2.4 GHz** (ESP32-S3) vs **5 GHz** (ESP32-C5)
-- [ ] Transcription backend: **Workers AI (`whisper-large-v3-turbo` / Deepgram Nova-3)** vs **Parakeet** (external API)
-- [ ] Email provider: **Resend** vs **Postmark** vs **Cloudflare Email**
-- [ ] Email R2 link strategy: **presigned R2 URL** vs **Cloudflare Access / token-gated Worker route**
+- [ ] Final production STT choice: **Workers AI (`whisper-large-v3-turbo` / Deepgram Nova-3)** vs external **Parakeet** endpoint (all three wired in `cloud/` via `STT_PROVIDER`)
+- [ ] Mechanical enclosure choices in `docs/bom.md` (bare vs cased fit, alignment rim, LED viewing slot)
