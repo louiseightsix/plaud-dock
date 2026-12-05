@@ -110,4 +110,4 @@ Because the firmware uses **Rust (`esp-idf-svc`)**, we can implement the Plaud p
 - [ ] **Dock trigger & power architecture:** **Option A (charge-current auto-wake PMIC)** vs. **Option B (presence trigger + 3.3V LDO + switched 5V boost)** — pending USB power-meter bench test on the real Plaud Note.
 - [ ] **Final MCU board:** **ESP32-C3 SuperMini** (already hardware-verified on Stage 1 at 260 KB/s with 193 KB free heap) vs. **Seeed XIAO ESP32S3** (more RAM/PSRAM/GPIO, built-in LiPo charger).
 - [ ] **Final production STT choice:** **Workers AI (`whisper-large-v3-turbo` / Deepgram Nova-3)** vs. external **Parakeet** endpoint (all three wired in `cloud/` via `STT_PROVIDER`).
-- [ ] **Remaining mechanical choices** in `docs/bom.md` (shallow alignment rim vs. flush, LED viewing notch & nightstand-stealth behavior, cable shortening/routing).
+- [ ] **Remaining mechanical choices** in `docs/bom.md` (OEM cable shortening vs. uncut routing, self-tapping M2 vs. heat-set inserts, caliper measurements of final parts).

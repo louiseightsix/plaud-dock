@@ -15,8 +15,8 @@
 ## Target Dock Envelope & Use Case
 
 - **Use Case:** Pocket-sized, cord-free, battery-powered **drop-on landing pad** for the **bare Plaud Note** (sits loose on a desk, nightstand, or kitchen table; packs easily for travel). Taking the Plaud off the dock before recording is expected.
-- **Footprint:** ~85.6 × 54.1 mm (or +2–3 mm per side if using a recessed alignment tray — TBD)
-- **Target Thickness:** ~15–20 mm total stack-up (e.g., 1.5 mm bottom wall + 6 mm LiPo + 5–7 mm PCB/MCU/SD/magnet pocket + 2 mm top face)
+- **Draft v0.1 Footprint:** `60.1 × 91.6 mm` (bare Plaud `54.1 × 85.6 mm` + `0.4 mm` clearance + `2.6 mm` rim wall per side, with twin curved side finger-lift scoops).
+- **Draft v0.1 Thickness:** `17.4 mm` shell (`18.59 mm` with bare Plaud docked; Plaud sits `1.19 mm` proud above the `1.8 mm` tray rim). Support-free 2-piece split at `Z = 12.4 mm` (`bottom_tub` + `top_tray` + `mag_retainer`).
 
 ## Candidate Components
 
@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | MCU | **Seeed XIAO ESP32S3** (21 × 17.5 mm, 8 MB PSRAM, onboard LiPo charger) *or* **ESP32-C3 SuperMini** | Both support 2.4 GHz Wi-Fi + BLE 5; **ESP32-C3 SuperMini** already hardware-verified at 260 KB/s w/ 193 KB free heap |
 | Storage | Compact SPI microSD module | Local recording buffer (travel/offline) & `session_id` sync ledger |
-| Battery | **Salvaged Nokia phone Li-ion/LiPo pouch** (e.g., BL-5C/BL-4C class or similar ~5–6 mm flat phone pouch, ~860–1500 mAh, 3.7–3.85 V) | On-hand; verify exact model, dimensions, flat condition, and >3.0 V resting voltage; compatible with standard 4.2 V LiPo chargers |
+| Battery | **Salvaged Nokia phone Li-ion/LiPo pouch** (e.g., BL-5C/BL-4C class or similar ~5–6 mm flat phone pouch, ~860–1500 mAh, 3.7–3.85 V) | On-hand; verify exact model, dimensions, flat condition, >3.0 V resting voltage, and whether it has a built-in protection circuit (PCM). `3.85 V` HV cells are safe on standard `4.2 V` chargers (~85–90% capacity). *(Fallback: on-hand 18500 LiFePO4 cells — requires a dedicated 3.6 V LiFePO4 charger, locks in Option B, and increases thickness to ~24 mm.)* |
 | Power & Trigger | **Option A:** Auto-wake 5V power-bank PMIC (e.g., IP5306/IP5328/SW6106) *or* **Option B:** USB-C LiPo charger + low-Iq 3.3V LDO + GPIO-switched 5V boost + presence sensor | Decided by USB power-meter bench test (see below) |
 | Presence Sensor *(Option B only)* | Hall-effect sensor (e.g., DRV5032) *or* low-force SMD tray microswitch | Wakes ESP32 from deep sleep on drop-in regardless of Plaud battery level |
 | Magnetic Head | Spare OEM Plaud 4-pin magnetic cable (shortened, **5V + GND only**) | Flush-mounted in top face |
@@ -49,6 +49,16 @@ See `docs/architecture.md` for full state-machine and trade-off details. Summary
 - [ ] Measure plug-in spike & steady current when re-docking after a 2–5 min recording starting from 100% (~99%)
 - [ ] Verify whether applying 5V automatically wakes idle Plaud BLE advertising (`0x504C`)
 
+## Mechanical & Assembly Hardware (Draft v0.1 Enclosure)
+
+| Part | Qty | Spec / Notes |
+| --- | --- | --- |
+| 3D-Printed Parts | 3 | `bottom_tub` + `top_tray` + `mag_retainer` (~36 cm³ / ~45 g PLA or PETG, support-free; generated in `hardware/enclosure/`) |
+| Case Fasteners | 4 | **M2 × 14 mm** countersunk flat-head screws (DIN 7991) — self-tapping (`Ø1.85 mm` pilot) *or* **M2 × 3 mm** brass heat-set inserts (`Ø3.2 mm` boss) |
+| Retainer Fasteners | 2 | **M2 × 4 mm** pan-head screws securing `mag_retainer` under the OEM magnetic head |
+| Anti-Slip Feet | 4 | **Ø8 mm × 1 mm** stick-on silicone bumper dots (bottom locating dimples) |
+| Misc Wiring | — | 26–28 AWG silicone wire, Kapton tape / thin foam pad for battery cushioning |
+
 ## Open Mechanical Decisions
 
 - [x] **Bare vs. cased fit:** Locked in for the **bare Plaud Note** (day-to-day carry is bare; portable drop-on landing pad for desk/nightstand/table/travel).
@@ -57,3 +67,5 @@ See `docs/architecture.md` for full state-machine and trade-off details. Summary
 - [x] **External ports:** **USB-C only externally** (centered on `+Y` top edge; microSD stays internal for a cleaner pocketable exterior).
 - [x] **LED visibility:** Bare Plaud sits `1.2 mm` proud above the `1.8 mm` tray rim so its front charging LED (purple/green) is naturally visible; no upward-facing dock LEDs so it stays dark on a nightstand.
 - [ ] **Cable handling:** Shorten & solder a spare OEM magnetic cable inside the enclosure (current v0.1 CAD baseline, with printed underside retainer strap) vs. routing an uncut cable.
+- [ ] **Screw engagement:** Direct M2 self-tapping into printed plastic (`screw_pilot_d = 1.85 mm`, current draft) vs. M2×3 mm brass heat-set inserts (`3.2 mm`).
+- [ ] **Caliper measurements & CAD exports policy:** Capture exact dimensions of OEM magnetic head (`mag_y_center`, slot/flange), Nokia cell, and final PCBs in `hardware/enclosure/src/params.py`; decide whether to commit or `.gitignore` generated `hardware/enclosure/exports/`.
