@@ -76,6 +76,54 @@ def _add_organizer_bay(
     return bp.part
 
 
+def _add_leaf_spring_carrier(p: DockParams, z_base: float) -> Part:
+    """Create an insulated 2-channel leaf-spring contact carrier at the +Y end of the BL-5C bay.
+
+    Features:
+    - Solid backing wall (+Y) to glue flat leaf-spring backs against
+    - Top hook-in vertical slots (behind each contact seat) to hook bent spring tabs into
+    - Center anti-short insulating fin + outer guard fins separating (+) and (-) springs
+    """
+    outer_guard = 1.6
+    total_w = p.batt_pad_pitch + p.batt_spring_w + 2.0 * outer_guard
+    half_pitch = p.batt_pad_pitch / 2.0
+    y_back_center = p.batt_conn_y_front + p.batt_conn_wall_y / 2.0
+    y_fin_center = p.batt_conn_y_front - p.batt_conn_fin_y / 2.0
+    z_center = z_base + p.batt_conn_h / 2.0
+
+    with BuildPart() as carrier:
+        # 1. Main backing wall (solid support behind both contacts)
+        with Locations((p.batt_conn_x, y_back_center, z_center)):
+            Box(total_w, p.batt_conn_wall_y, p.batt_conn_h)
+
+        # 2. Center anti-short divider fin between (+) and (-)
+        divider_w = p.batt_pad_pitch - p.batt_spring_w
+        if divider_w > 0.6:
+            with Locations((p.batt_conn_x, y_fin_center, z_center)):
+                Box(divider_w, p.batt_conn_fin_y, p.batt_conn_h)
+
+        # 3. Outer left/right guard fins keeping leaf springs aligned to BL-5C pads
+        for side in (-1.0, 1.0):
+            gx = p.batt_conn_x + side * (half_pitch + p.batt_spring_w / 2.0 + outer_guard / 2.0)
+            with Locations((gx, y_fin_center, z_center)):
+                Box(outer_guard, p.batt_conn_fin_y, p.batt_conn_h)
+
+        # 4. Two top hook-in slots behind the front face (hook bent spring top tabs straight in)
+        slot_y = p.batt_conn_y_front + p.batt_conn_wall_y * 0.55
+        slot_z = z_base + p.batt_conn_h - p.batt_hook_slot_depth / 2.0
+        for side in (-1.0, 1.0):
+            sx = p.batt_conn_x + side * half_pitch
+            with Locations((sx, slot_y, slot_z)):
+                Box(
+                    p.batt_spring_w,
+                    p.batt_hook_slot_y,
+                    p.batt_hook_slot_depth + 0.1,
+                    mode=Mode.SUBTRACT,
+                )
+
+    return carrier.part
+
+
 def build_bottom_tub(p: DockParams) -> Part:
     """Build the main bottom tub housing (prints flat on Z=0, support-free)."""
     with BuildPart() as tub:
@@ -160,18 +208,9 @@ def build_bottom_tub(p: DockParams) -> Part:
             z0,
             open_sides=("west", "north"),
         )
-        # Spring-loaded 3-pin BL-5C battery contact pocket (open south toward BL-5C pads;
-        # solid north backstop absorbs spring compression force)
-        tub.part += _add_organizer_bay(
-            p.batt_conn_x,
-            p.batt_conn_y,
-            p.batt_conn_w,
-            p.batt_conn_l,
-            p.rib_t,
-            p.batt_rib_h,
-            z0,
-            open_sides=("south",),
-        )
+        # Integrated 2-channel leaf-spring contact carrier at +Y end of BL-5C bay
+        # (center anti-short fin + top hook-in slots + flat glue backing faces)
+        tub.part += _add_leaf_spring_carrier(p, z0)
         # MCU bay (+X strip, bounded west by battery divider and east by +X cavity wall)
         tub.part += _add_organizer_bay(
             p.mcu_bay_x,
@@ -421,13 +460,18 @@ def build_internal_ghosts(p: DockParams) -> dict[str, Part]:
     lipo.part.label = "nokia_bl5c_ghost"
     ghosts["lipo"] = lipo.part
 
-    # 1b. Spring-Loaded 3-Pin Battery Contact Block (north of BL-5C)
+    # 1b. Pair of DIY Leaf-Spring Battery Contacts seated in the (+) / (-) carrier channels
+    half_pitch = p.batt_pad_pitch / 2.0
+    spring_w = p.batt_spring_w - 0.5
+    spring_t_y = 1.1  # Flexed leaf-spring stand-off toward BL-5C pads
+    spring_y_c = p.batt_conn_y_front - spring_t_y / 2.0 - 0.05
+    spring_h = p.batt_conn_h - 0.6
     with BuildPart() as conn:
-        with BuildSketch(Plane.XY.offset(z0)):
-            with Locations((p.batt_conn_x, p.batt_conn_y)):
-                RectangleRounded(p.batt_conn_w - 0.6, p.batt_conn_l - 0.4, 0.4)
-        extrude(amount=p.batt_conn_t)
-    conn.part.label = "batt_spring_conn_ghost"
+        for side in (-1.0, 1.0):
+            sx = p.batt_conn_x + side * half_pitch
+            with Locations((sx, spring_y_c, z0 + 0.3 + spring_h / 2.0)):
+                Box(spring_w, spring_t_y, spring_h)
+    conn.part.label = "batt_leaf_springs_ghost"
     ghosts["batt_conn"] = conn.part
 
     # 2. MCU (Seeed XIAO ESP32S3 / ESP32-C3 SuperMini)

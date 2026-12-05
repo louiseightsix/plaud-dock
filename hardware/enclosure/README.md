@@ -29,7 +29,7 @@ Running `build.py`:
 - **External ports:** Centered `+Y` **USB-C port** only (microSD stays internal inside the `+X` bay for a clean pocketable exterior).
 - **Internal packaging (`55.3 × 86.8 × 10.6 mm` cavity):**
   - **Left (`-X`) lengthwise battery bay:** **Nokia BL-5C** (`33.9 × 53.3 × 5.7 mm` measured, `34.5 × 54.0 mm` bay) with `3.8 mm` tall south backstop & east divider ribs and `2.7 mm` clearance under the magnetic head retainer.
-  - **Spring-loaded battery contact pocket:** `10.6 × 4.2 mm` 3-sided pocket immediately north (`+Y`) of the BL-5C with a solid north backstop to absorb spring compression force (swappable cell, no soldering to the battery).
+  - **Integrated 2-channel leaf-spring contact carrier:** Built directly into `bottom_tub` at the `+Y` end of the BL-5C bay with a central anti-short divider fin, outer alignment guards, flat glue-backing faces, and vertical top hook-in slots for on-hand leaf-spring contacts (`+` and `-` wired; `BSI` skipped).
   - **Right (`+X`) electronics strip (`19.6 mm` wide):**
     - Upper: **MCU** (`18.6 × 22.8 mm`, fits Seeed XIAO ESP32S3 or ESP32-C3 SuperMini, antenna along `+X` plastic wall).
     - Middle: **Compact 3.3 V SPI microSD module** (`16.5 × 17.0 mm`).
@@ -41,7 +41,7 @@ Running `build.py`:
 
 All placeholder values are tagged `# [DRAFT_ESTIMATE]` in `src/params.py` and should be updated once physical parts are measured:
 - `mag_y_center`, `mag_slot_w`, `mag_slot_h`, `mag_recess_margin`, `mag_recess_depth` (OEM 4-pin magnetic head)
-- `batt_conn_w`, `batt_conn_l`, `batt_conn_x`, `batt_conn_t` (chosen 3-pin spring-loaded BL-5C battery contact block + exact pad X offset on the BL-5C)
+- `batt_conn_x`, `batt_pad_pitch`, `batt_spring_w` (exact BL-5C `+`/`-` pad offset & on-hand leaf-spring contact width)
 - `usbc_z_center` and `pmic_bay_*` (final charger / PMIC board)
 - `mcu_bay_*` and `sd_bay_*` (final MCU & compact 3.3 V microSD breakout dimensions)
 - `screw_pilot_d` (`1.85 mm` for self-tapping M2, or `3.2 mm` for M2×3 heat-set inserts)

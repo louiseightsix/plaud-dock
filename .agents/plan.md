@@ -74,8 +74,8 @@
 
 - [x] Lock in mechanical choices in `docs/bom.md` (bare Plaud fit, shallow `1.8 mm` recessed tray w/ twin finger scoops, 4× bottom M2 countersunk screws, USB-C only external port)
 - [x] Set up `build123d` Python environment in `hardware/enclosure/` (`uv` + Python 3.12 + automated B-Rep interference checks + Z-buffer studio preview renderer)
-- [x] Model parametric enclosure (`bottom_tub`, `top_tray`, `mag_retainer`, `60.1 × 91.6 × 17.4 mm`, support-free 2-piece split) — updated to **v0.2** with verified lengthwise **Nokia BL-5C** (`53.3 × 33.9 × 5.7 mm`) bay + 3-pin spring-loaded battery contact pocket, zero B-Rep interference, `.step`/`.stl` + preview renders
-- [ ] Capture caliper measurements of remaining finalized parts (OEM magnetic head, chosen 3-pin spring battery connector, final PMIC/MCU/microSD PCBs) and update `# [DRAFT_ESTIMATE]` values in `hardware/enclosure/src/params.py`
+- [x] Model parametric enclosure (`bottom_tub`, `top_tray`, `mag_retainer`, `60.1 × 91.6 × 17.4 mm`, support-free 2-piece split) — updated to **v0.2** with verified lengthwise **Nokia BL-5C** (`53.3 × 33.9 × 5.7 mm`) bay + integrated 2-channel leaf-spring contact carrier (anti-short divider, top hook-in slots & flat glue faces), zero B-Rep interference, `.step`/`.stl` + preview renders
+- [ ] Capture caliper measurements of remaining finalized parts (OEM magnetic head, BL-5C `+`/`-` pad offset & leaf-spring contact width, final PMIC/MCU/microSD PCBs) and update `# [DRAFT_ESTIMATE]` values in `hardware/enclosure/src/params.py`
 - [ ] Test-print fit checks (`top_tray` first for Plaud & magnetic head alignment) and iterate tolerances
 - [ ] Final assembly & end-to-end field test
 

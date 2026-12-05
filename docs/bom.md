@@ -25,7 +25,7 @@
 | MCU | **Seeed XIAO ESP32S3** (21 × 17.5 mm, 8 MB PSRAM, onboard LiPo charger) *or* **ESP32-C3 SuperMini** | Both support 2.4 GHz Wi-Fi + BLE 5; **ESP32-C3 SuperMini** already hardware-verified at 260 KB/s w/ 193 KB free heap |
 | Storage | Compact SPI microSD module | Local recording buffer (travel/offline) & `session_id` sync ledger |
 | Battery | **Nokia BL-5C** (on-hand, measured **53.3 × 33.9 × 5.7 mm**, 3.7 V nominal / 4.2 V full, ~1020 mAh / ~3.8 Wh) | Verified holding charge & flat (5.7 mm); built-in PCM protection; standard 4.2 V Li-ion charger compatible (~1.5–1.8 full Plaud charges). Mounted lengthwise on `-X` side in Draft v0.2 CAD with contacts facing `+Y`. |
-| Battery Contacts | **3-pin spring-loaded battery contact block** (2.5 mm pitch right-angle/leaf-spring, e.g., Nokia BL-5C terminal / AVX / Bourns / Molex 3-pin battery connector) | Keeps BL-5C removable/swappable with zero soldering to the cell; seated in a dedicated 3-sided backstop pocket at `+Y` end of battery bay (`+` and `-` wired, middle `BSI` pin unused). |
+| Battery Contacts | **2× on-hand leaf-spring battery contacts** (mounted in an integrated 3D-printed 2-channel carrier block) | Zero extra parts to order; keeps BL-5C removable with zero soldering to the cell. Printed carrier in `bottom_tub` has a center anti-short divider, flat glue backing faces, and top hook-in slots (`+` and `-` wired, middle `BSI` pad unused). |
 | Power & Trigger | **Option A:** Auto-wake 5V power-bank PMIC (e.g., IP5306/IP5328/SW6106) *or* **Option B:** USB-C LiPo charger + low-Iq 3.3V LDO + GPIO-switched 5V boost + presence sensor | Decided by USB power-meter bench test (see below) |
 | Presence Sensor *(Option B only)* | Hall-effect sensor (e.g., DRV5032) *or* low-force SMD tray microswitch | Wakes ESP32 from deep sleep on drop-in regardless of Plaud battery level |
 | Magnetic Head | Spare OEM Plaud 4-pin magnetic cable (shortened, **5V + GND only**) | Flush-mounted in top face |
@@ -46,7 +46,7 @@ See `docs/architecture.md` for full state-machine and trade-off details. Summary
 
 ### USB Power-Meter Bench Test (Before Finalizing Power BOM)
 - [x] Measure steady Plaud charging current at <80% battery (purple LED): **5 V, ~0.2 A (~1 W)** *(~0.5C for the 400 mAh cell — well above typical ~50 mA PMIC cutoff during active charging, and very easy on a compact 5 V boost + Nokia BL-5C)*
-- [ ] Measure steady Plaud current at 100% full (green LED)
+- [ ] Measure steady Plaud current at 100% full (green LED) *(just hit green LED: **~0.08 A / 80 mA**; unplug/replug spiked to **0.13 A** then settled back to **0.08 A** — waiting to see if it tapers down to ~0.00 A after CV termination or stays at ~0.08 A)*
 - [ ] Measure plug-in spike & steady current when re-docking after a 2–5 min recording starting from 100% (~99%)
 - [ ] Verify whether applying 5V automatically wakes idle Plaud BLE advertising (`0x504C`)
 

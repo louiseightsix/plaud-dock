@@ -102,12 +102,17 @@ class DockParams:
     lipo_ghost_l: float = 53.3       # [SPEC] Measured BL-5C length (Y)
     lipo_ghost_t: float = 5.7        # [SPEC] Measured BL-5C thickness (Z)
 
-    # Spring-loaded 3-pin BL-5C battery contact block pocket (+Y end of battery bay)
-    batt_conn_w: float = 10.6        # [DRAFT_ESTIMATE] X pocket width (3-pin ~2.5 mm pitch block)
-    batt_conn_l: float = 4.2         # [DRAFT_ESTIMATE] Y pocket depth (body + compressed spring)
-    batt_conn_x: float = -15.5       # [DRAFT_ESTIMATE] X offset matching BL-5C off-center pads
-    batt_conn_y: float = 21.1        # [DESIGN] Immediately north of BL-5C (+19.0 to +23.2)
-    batt_conn_t: float = 4.8         # [DRAFT_ESTIMATE] Contact block height (Z)
+    # Integrated 2-channel leaf-spring battery contact carrier (+Y end of BL-5C bay)
+    # Supports either hooking top bent tabs into the vertical slots or gluing flat spring backs.
+    batt_conn_x: float = -17.5       # [DRAFT_ESTIMATE] Center X of BL-5C (+ / -) pad pair
+    batt_pad_pitch: float = 5.0      # [DRAFT_ESTIMATE] Center-to-center spacing (+ to - across BSI)
+    batt_spring_w: float = 2.4       # [DRAFT_ESTIMATE] Per-contact channel width (X)
+    batt_conn_y_front: float = 20.4  # [DESIGN] Backing seat Y (1.75 mm spring gap from BL-5C +18.65)
+    batt_conn_wall_y: float = 2.4    # [DESIGN] Backing wall thickness (Y)
+    batt_conn_fin_y: float = 1.2     # [DESIGN] Forward anti-short divider & side guard depth (-Y)
+    batt_conn_h: float = 6.2         # [DESIGN] Carrier height above cavity floor (Z=1.8..8.0)
+    batt_hook_slot_y: float = 0.9    # [DESIGN] Top hook-in slot thickness (Y) for bent spring tabs
+    batt_hook_slot_depth: float = 3.6  # [DESIGN] Top hook-in slot depth from top of carrier
 
     # MCU bay (Seeed XIAO ESP32S3 17.5x21 or ESP32-C3 SuperMini 18x22.5, lengthwise on +X strip)
     mcu_bay_w: float = 18.6          # [DRAFT_ESTIMATE] X (fits +8.05..+27.65 strip, antenna near +X wall)
