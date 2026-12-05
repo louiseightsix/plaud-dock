@@ -19,12 +19,7 @@ use log::{error, info};
 
 use crate::config::FirmwareConfig;
 
-fn blink_led<P: esp_idf_svc::hal::gpio::OutputPin>(
-    led: &mut PinDriver<'_, P, Output>,
-    times: usize,
-    on_ms: u32,
-    off_ms: u32,
-) {
+fn blink_led(led: &mut PinDriver<'_, Output>, times: usize, on_ms: u32, off_ms: u32) {
     for _ in 0..times {
         let _ = led.set_low(); // active-low LED ON on ESP32-C3 SuperMini
         FreeRtos::delay_ms(on_ms);
@@ -68,8 +63,7 @@ fn main() -> anyhow::Result<()> {
     // ESP32-C3 SuperMini onboard blue LED (GPIO8, active-low) and BOOT button (GPIO9, active-low).
     let mut led = PinDriver::output(peripherals.pins.gpio8)?;
     let _ = led.set_high();
-    let mut boot_btn = PinDriver::input(peripherals.pins.gpio9)?;
-    let _ = boot_btn.set_pull(Pull::Up);
+    let boot_btn = PinDriver::input(peripherals.pins.gpio9, Pull::Up)?;
 
     blink_led(&mut led, 2, 120, 120);
 
@@ -105,7 +99,7 @@ fn run_sync_cycle(
     cfg: &FirmwareConfig,
     sys_loop: &EspSystemEventLoop,
     nvs: &EspDefaultNvsPartition,
-    modem: &mut Option<esp_idf_svc::hal::modem::Modem>,
+    modem: &mut Option<esp_idf_svc::hal::modem::Modem<'static>>,
     wifi: &mut Option<BlockingWifi<EspWifi<'static>>>,
 ) -> anyhow::Result<()> {
     // Phase A: BLE scan -> connect -> Handshake -> GetRecSessions -> OpenWifiReq -> NimBLE deinit
@@ -114,7 +108,11 @@ fn run_sync_cycle(
     };
 
     info!(
-        "BLE phase complete! Free heap after NimBLE shutdown: {} bytes",
+        "BLE phase complete! serial={:?} proto={} wifi={} ble_sessions={} | free_heap={} B",
+        trigger.serial,
+        trigger.port_version,
+        trigger.handshake.wifi_supported,
+        trigger.ble_sessions.len(),
         free_heap_bytes()
     );
 
@@ -159,7 +157,7 @@ fn run_sync_cycle(
     Ok(())
 }
 
-fn wait_for_boot_button<P: esp_idf_svc::hal::gpio::InputPin>(btn: &PinDriver<'_, P, Input>) {
+fn wait_for_boot_button(btn: &PinDriver<'_, Input>) {
     // Wait until button is released first, then wait for a press (active-low on GPIO9).
     while btn.is_low() {
         FreeRtos::delay_ms(50);

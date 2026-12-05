@@ -6,9 +6,13 @@ pub struct FirmwareConfig {
     pub target_serial: Option<&'static str>,
     pub wifi_pull_limit: usize,
     pub wifi_tx_power_qdbm: i8,
+    #[allow(dead_code)]
     pub home_wifi_ssid: Option<&'static str>,
+    #[allow(dead_code)]
     pub home_wifi_pass: Option<&'static str>,
+    #[allow(dead_code)]
     pub worker_upload_url: Option<&'static str>,
+    #[allow(dead_code)]
     pub worker_upload_token: Option<&'static str>,
 }
 

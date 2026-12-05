@@ -121,13 +121,13 @@ async fn run_ble_phase_async(
             }
 
             let candidate = DiscoveredPlaud {
-                addr: *device.addr(),
+                addr: device.addr(),
                 name: if name.is_empty() {
                     "Plaud".to_string()
                 } else {
                     name
                 },
-                rssi: device.rssi(),
+                rssi: i32::from(device.rssi()),
                 advert: advert.clone(),
             };
 
@@ -220,23 +220,25 @@ async fn run_ble_phase_async(
         .await
         .map_err(|e| anyhow::anyhow!("BLE service 0x1910 not found: {e:?}"))?;
 
-    let notify_char = service
-        .get_characteristic(NOTIFY_UUID)
-        .await
-        .map_err(|e| anyhow::anyhow!("BLE notify char 0x2BB0 not found: {e:?}"))?;
+    let (tx, rx) = mpsc::channel::<Vec<u8>>();
+    {
+        let notify_char = service
+            .get_characteristic(NOTIFY_UUID)
+            .await
+            .map_err(|e| anyhow::anyhow!("BLE notify char 0x2BB0 not found: {e:?}"))?;
+        notify_char
+            .on_notify(move |data| {
+                let _ = tx.send(data.to_vec());
+            })
+            .subscribe_notify(false)
+            .await
+            .map_err(|e| anyhow::anyhow!("subscribing to 0x2BB0 notifications failed: {e:?}"))?;
+    }
+
     let write_char = service
         .get_characteristic(WRITE_UUID)
         .await
         .map_err(|e| anyhow::anyhow!("BLE write char 0x2BB1 not found: {e:?}"))?;
-
-    let (tx, rx) = mpsc::channel::<Vec<u8>>();
-    notify_char
-        .on_notify(move |data| {
-            let _ = tx.send(data.to_vec());
-        })
-        .subscribe_notify(false)
-        .await
-        .map_err(|e| anyhow::anyhow!("subscribing to 0x2BB0 notifications failed: {e:?}"))?;
 
     // Brief settle for MTU / CCCD negotiation before the first write.
     FreeRtos::delay_ms(250);

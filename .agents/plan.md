@@ -54,7 +54,8 @@
 - [ ] Finalize BOM in `docs/bom.md` (MCU, SPI microSD breakout, 1000–1500 mAh LiPo, USB-C charger + 3.3V LDO + switchable 5V boost, Hall-effect sensor, spare OEM magnetic cable)
 - [ ] Document pinout & wiring diagram in `hardware/electronics/`
 - [ ] Breadboard & verify power architecture (3.3V deep-sleep draw, Hall-sensor wake, switched 5V Plaud charging)
-- [ ] Scaffold `firmware/` (`esp-idf-svc` Rust project) importing shared `plaud-protocol` crate
+- [x] Scaffold `firmware/` (`esp-idf-svc` + `esp32-nimble` Rust project) importing shared `plaud-protocol` crate (Stage 1 bench prototype compiled for **ESP32-C3 SuperMini**: BLE discovery → Handshake → `OpenWifiReq` → NimBLE teardown → 2.4 GHz Wi-Fi Fast Transfer `:8081` WebSocket streaming check)
+- [ ] Flash & hardware-test Stage 1 BLE + Wi-Fi Fast Transfer firmware on the ESP32-C3 SuperMini against the real Plaud Note
 - [ ] Implement microSD storage + local sync ledger (avoiding duplicate pulls/uploads)
 - [ ] Implement full state machine: wake → charge enable → BLE handshake → Wi-Fi Fast Transfer pull to SD → home Wi-Fi upload to Worker → sleep
 - [ ] Measure real battery life & end-to-end sync timing
