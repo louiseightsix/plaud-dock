@@ -14,16 +14,25 @@ Thumbs.db
 *.key
 secrets.h
 sdkconfig.local
+keys/
+sn_signature.json
+plaud-keys/
 
 # Private recordings & test captures
 *.ogg
 *.opus
+*.opus.raw
+*.plaud
 *.mp3
 *.wav
 *.m4a
 *.pcap
 *.pcapng
 captures/
+plaud-out/
+
+# Rust host tooling (tools/)
+tools/target/
 
 # Python (tools/ & CAD)
 __pycache__/

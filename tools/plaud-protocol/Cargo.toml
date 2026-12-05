@@ -1,0 +1,17 @@
+[package]
+name = "plaud-protocol"
+version = "0.1.0"
+edition = "2021"
+description = "Platform-agnostic Plaud Note BLE & Wi-Fi Fast Transfer protocol, crypto, and Ogg Opus framing"
+
+[dependencies]
+aes-gcm = "0.10"
+chacha20 = "0.9"
+chacha20poly1305 = "0.10"
+rsa = { version = "0.9", features = ["pem"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+rand = "0.8"

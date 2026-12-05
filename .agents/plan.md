@@ -22,7 +22,7 @@
 *Goal: Pull a real `.ogg` recording from the Plaud Note on a laptop and verify Wi-Fi Fast Transfer requirements before ordering ESP32 hardware.*
 
 - [x] Inspect public protocol references (`OpenPlod`, `plaude-archiver`, `Plaud-AI/plaud-sdk-public`) and update `docs/protocol.md` with exact GATT UUIDs, packet framing, crypto, and Wi-Fi Fast Transfer WebSocket protocol
-- [ ] Build shared platform-agnostic Rust protocol crate (`plaud-protocol`) + desktop CLI (`tools/plaud-probe/` using `btleplug` + WebSocket server on port `8081`)
+- [x] Build shared platform-agnostic Rust protocol crate (`tools/plaud-protocol/`) + desktop CLI (`tools/plaud-probe/` using `btleplug` + WebSocket server on port `8081`)
 - [ ] Verify BLE scan, protocol version, encrypted handshake, and recording list query on the real Plaud Note (`888`)
 - [ ] Verify `OpenWifiReq` (cmd `10`) and confirm whether the Plaud Note hotspot is **2.4 GHz** (→ ESP32-S3) or **5 GHz** (→ ESP32-C5)
 - [ ] Verify Wi-Fi Fast Transfer download over WebSocket port `8081` (plus BLE download fallback) and decrypt/wrap `.ogg` Opus audio

@@ -1,0 +1,3 @@
+[workspace]
+members = ["plaud-protocol", "plaud-probe"]
+resolver = "2"
