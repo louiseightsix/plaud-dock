@@ -3,6 +3,7 @@
 //! After `OpenWifiReq` opens the Plaud hotspot and this machine joins that Wi-Fi network,
 //! the Plaud Note connects **outbound** as a WebSocket client to our port `8081`.
 
+use std::collections::HashSet;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{bail, Context, Result};
@@ -30,17 +31,31 @@ pub struct PulledWifiRecording {
     pub raw_bytes: Vec<u8>,
 }
 
+pub struct WifiServerConfig<'a> {
+    pub port: u16,
+    pub bind_token: &'a str,
+    pub filter_session: Option<u32>,
+    pub skip_sessions: &'a HashSet<u32>,
+    pub limit: Option<usize>,
+    pub list_only: bool,
+    pub debug: bool,
+}
+
 /// Listen on `0.0.0.0:<port>`, accept the Plaud Note's outbound WebSocket connection,
 /// run the Wi-Fi handshake, list files, and pull the requested recordings.
 pub async fn run_wifi_fast_transfer_server(
-    port: u16,
-    bind_token: &str,
+    cfg: WifiServerConfig<'_>,
     mut cipher: Option<SessionCipher>,
-    filter_session: Option<u32>,
-    limit: Option<usize>,
-    list_only: bool,
-    debug: bool,
 ) -> Result<Vec<PulledWifiRecording>> {
+    let WifiServerConfig {
+        port,
+        bind_token,
+        filter_session,
+        skip_sessions,
+        limit,
+        list_only,
+        debug,
+    } = cfg;
     let bind_addr = format!("0.0.0.0:{port}");
     let listener = TcpListener::bind(&bind_addr)
         .await
@@ -191,6 +206,14 @@ pub async fn run_wifi_fast_transfer_server(
     let mut targets: Vec<RecordingSession> = sessions
         .into_iter()
         .filter(|s| filter_session.is_none_or(|wanted| s.session_id == wanted))
+        .filter(|s| {
+            if skip_sessions.contains(&s.session_id) {
+                println!("  Skipping already-synced session {}", s.session_id);
+                false
+            } else {
+                true
+            }
+        })
         .collect();
     if let Some(max) = limit {
         targets.truncate(max);

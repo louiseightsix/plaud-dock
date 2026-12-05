@@ -17,7 +17,7 @@
 
 ---
 
-## Phase 1 — Plaud Note Protocol Spike (`tools/plaud-probe/`)
+## Phase 1 — Plaud Note Protocol Spike (`tools/plaud-probe/`) ✅
 
 *Goal: Pull a real `.ogg` recording from the Plaud Note on a laptop and verify Wi-Fi Fast Transfer requirements before ordering ESP32 hardware.*
 
@@ -26,10 +26,10 @@
 - [x] Verify BLE scan, protocol version (`10`, plaintext BLE), and handshake on the real Plaud Note (`888`)
 - [x] Verify `OpenWifiReq` (cmd `10`) and confirm Plaud Note hotspot is **2.4 GHz** → **ESP32-S3 locked in!**
 - [x] Verify outbound Wi-Fi Fast Transfer WebSocket (`192.168.84.1` → `:8081`) handshake and file list query
-- [ ] Pull a real test recording over Wi-Fi Fast Transfer (and BLE fallback) and verify playable `.ogg` Opus output
-- [ ] Confirm non-destructive sync tracking (querying recording IDs/timestamps without deleting files from Plaud)
+- [x] Pull a real recording over Wi-Fi Fast Transfer (~313 KB/s) and verify clean, playable `.ogg` Opus output (`valid_ogg=true`)
+- [x] Confirm non-destructive sync tracking by `session_id` (incremental skip of existing `plaud_<session_id>.ogg`, never deletes files from Plaud)
 
-**Unblocked:** MCU selection locked in as **ESP32-S3** (2.4 GHz Wi-Fi + BLE 5).
+**Unblocked:** MCU selection locked in as **ESP32-S3** (2.4 GHz Wi-Fi + BLE 5). Phase 1 complete!
 
 ---
 

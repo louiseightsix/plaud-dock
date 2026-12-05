@@ -3,6 +3,7 @@ mod keys;
 mod provision;
 mod wifi_server;
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -84,6 +85,9 @@ enum Commands {
         /// Output directory (gitignored).
         #[arg(long, default_value = "plaud-out")]
         out: PathBuf,
+        /// Re-download recordings even if `plaud_<session_id>.ogg` already exists in `--out`.
+        #[arg(long)]
+        force: bool,
         #[arg(long)]
         debug: bool,
     },
@@ -112,6 +116,9 @@ enum Commands {
         /// Output directory (gitignored).
         #[arg(long, default_value = "plaud-out")]
         out: PathBuf,
+        /// Re-download recordings even if `plaud_<session_id>.ogg` already exists in `--out`.
+        #[arg(long)]
+        force: bool,
         #[arg(long)]
         debug: bool,
     },
@@ -202,10 +209,16 @@ async fn main() -> Result<()> {
             session,
             limit,
             out,
+            force,
             debug,
         } => {
             let bundle = load_optional_bundle(keys.as_deref())?;
             let bind_token = resolve_bind_token(token.as_deref(), bundle.as_ref())?;
+            let skip_sessions = if force {
+                HashSet::new()
+            } else {
+                existing_synced_sessions(&out)
+            };
             let mut ble = PlaudBleSession::connect_and_handshake(
                 serial.as_deref(),
                 &bind_token,
@@ -219,6 +232,14 @@ async fn main() -> Result<()> {
             let mut targets: Vec<_> = all
                 .into_iter()
                 .filter(|s| session.is_none_or(|id| s.session_id == id))
+                .filter(|s| {
+                    if skip_sessions.contains(&s.session_id) {
+                        println!("  Skipping already-synced session {}", s.session_id);
+                        false
+                    } else {
+                        true
+                    }
+                })
                 .collect();
             targets.truncate(limit);
 
@@ -241,10 +262,16 @@ async fn main() -> Result<()> {
             list_only,
             port,
             out,
+            force,
             debug,
         } => {
             let bundle = load_optional_bundle(keys.as_deref())?;
             let bind_token = resolve_bind_token(token.as_deref(), bundle.as_ref())?;
+            let skip_sessions = if force {
+                HashSet::new()
+            } else {
+                existing_synced_sessions(&out)
+            };
             let mut ble = PlaudBleSession::connect_and_handshake(
                 serial.as_deref(),
                 &bind_token,
@@ -286,13 +313,16 @@ async fn main() -> Result<()> {
             ble.disconnect().await;
 
             let pulled = wifi_server::run_wifi_fast_transfer_server(
-                port,
-                &bind_token,
+                wifi_server::WifiServerConfig {
+                    port,
+                    bind_token: &bind_token,
+                    filter_session: session,
+                    skip_sessions: &skip_sessions,
+                    limit: Some(limit),
+                    list_only,
+                    debug,
+                },
                 wifi_cipher,
-                session,
-                Some(limit),
-                list_only,
-                debug,
             )
             .await?;
 
@@ -328,6 +358,28 @@ async fn main() -> Result<()> {
     }
 
     Ok(())
+}
+
+fn existing_synced_sessions(out_dir: &Path) -> HashSet<u32> {
+    let mut synced = HashSet::new();
+    let Ok(entries) = fs::read_dir(out_dir) else {
+        return synced;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name_str) = name.to_str() else {
+            continue;
+        };
+        if let Some(stem) = name_str
+            .strip_prefix("plaud_")
+            .and_then(|s| s.strip_suffix(".ogg"))
+        {
+            if let Ok(sid) = stem.parse::<u32>() {
+                synced.insert(sid);
+            }
+        }
+    }
+    synced
 }
 
 fn load_optional_bundle(dir: Option<&Path>) -> Result<Option<KeyBundle>> {

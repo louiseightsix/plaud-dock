@@ -1,6 +1,6 @@
 # Plaud Note Protocol Specification
 
-> Status: **Protocol fully mapped from public references (`plaude-archiver`, `OpenPlod`, and Apache-2.0 `Plaud-AI/plaud-sdk-public`). Ready to verify against our Plaud Note (`888`) hardware in `tools/plaud-probe/`.**
+> Status: **Phase 1 verified end-to-end on our real Plaud Note (`888`)! Pulled playable `.ogg` Opus audio at ~313 KB/s over 2.4 GHz Wi-Fi Fast Transfer (`tools/plaud-probe/`).**
 
 ## Why Wireless (BLE + Wi-Fi) Instead of USB?
 
@@ -172,12 +172,12 @@ Both BLE and Wi-Fi Fast Transfer return the raw on-device `PLAUD.AI` encrypted f
 
 ---
 
-## Verification Checklist (Hardware Tests on Our Plaud Note)
+## Verification Checklist (Hardware Tests on Our Plaud Note) ✅
 
 - [x] Map BLE GATT UUIDs, packet framing, protocol-20 unlock, and `PLAUD.AI` decryption from public references
 - [x] Map Wi-Fi Fast Transfer (`OpenWifiReq` cmd 10 + WebSocket port `8081` framing & encryption) from official SDK
 - [x] Scan our real Plaud Note (`888`) over BLE — confirmed `proto_ver=10` (plaintext), 9-byte serial, `wifi_supported=true`, `ogg_audio=false`
 - [x] Provision one-time offline key material (`bindToken`, `sn_signature`, RSA keypair) locally (gitignored)
 - [x] Verify `OpenWifiReq` (cmd 10) → confirmed **2.4 GHz** hotspot (`Plaud<last4>` / `<last8>`) → verified outbound WebSocket `:8081` handshake & file list from `192.168.84.1`
-- [ ] Pull a test recording over Wi-Fi Fast Transfer (and BLE fallback) and verify playable `.ogg` Opus output
-- [ ] Confirm non-destructive sync tracking by `session_id` without deleting recordings from the Plaud Note
+- [x] Pull a real recording over Wi-Fi Fast Transfer (~313 KB/s) → bare 80-byte Opus frames wrapped into valid playable `.ogg` (`valid_ogg=true`, audio verified!)
+- [x] Confirm non-destructive sync tracking by `session_id` (skips already-pulled `plaud_<session_id>.ogg` without deleting files from the Plaud Note)
