@@ -86,3 +86,4 @@
 | 2026-12-04 | 3.3V LDO for ESP32 + GPIO-switched 5V boost for Plaud | Avoids IP5306 low-current auto-shutoff quirks and 5V boost quiescent drain during deep sleep |
 | 2026-12-04 | Lock in **ESP32-S3** (e.g., Seeed XIAO ESP32S3) | Phase 1 verified Plaud Note (`888`) Wi-Fi Fast Transfer hotspot is **2.4 GHz** and BLE is protocol `10` (plaintext) |
 | 2026-12-04 | HMAC-SHA256 signed Worker download route + Resend + pluggable STT | Keeps R2 100% private with HTTP Range playback, zero S3 credentials needed, supports Whisper / Nova-3 / external Parakeet via `STT_PROVIDER` |
+| 2026-12-04 | Stay on Plaud Note firmware `V0095` (protocol `10`) | Verified ~313 KB/s 2.4 GHz Wi-Fi Fast Transfer with zero crypto overhead on ESP32 and no risk of future firmware lock-in; `plaud-protocol` still retains full Protocol `20` support if ever upgraded |

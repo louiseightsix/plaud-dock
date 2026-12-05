@@ -30,10 +30,13 @@ Layout (with leading 2-byte company ID):
 - Model codes (first 3 digits of uppercase-hex serial): **`888` = Plaud Note**, `881` = Note Pro, `880` = NotePin, `882` = NotePin S, `860` = Plaud One.
 - **Verified on our Plaud Note (`888`, 2026-12-04):**
   - Company ID `0x0059`, 9-byte serial (`S = 9`, 18 hex chars starting with `888`).
-  - `protocol_version = 10` (`0x000A` at offset 18–19 after company ID → **plaintext BLE**, no protocol-20 RSA pre-handshake needed).
+  - Firmware **`V0095`** (`56 5f 00 00` = `'V'` + `95`), `protocol_version = 10` (`0x000A` at offset 18–19 after company ID → **plaintext BLE**, no protocol-20 RSA pre-handshake needed).
   - `HandShakeRsp`: `port_version=10`, `channels=1`, `wifi_supported=true`, `ogg_audio=false` (bare 80-byte Opus frames wrapped in Ogg).
   - `OpenWifiReq` (cmd `10`) succeeded (`010a0000`, status `0`), opening a **2.4 GHz** hotspot using the fallback credentials (`SSID = "Plaud" + last4(serial)`, `password = last8(serial)`).
-  - Plaud Note (`192.168.84.1`) connected outbound to our WebSocket server on port `8081` and completed `SayHello` → `Handshake` → `GetFileList`.
+  - Plaud Note (`192.168.84.1`) connected outbound to our WebSocket server on port `8081` and completed `SayHello` → `Handshake` → `GetFileList` → `FileSync` (~313 KB/s).
+- **Firmware upgrade policy:**
+  - **Recommended: stay on `V0095` (protocol `10`).** Newer original-Note firmwares mainly add press-to-highlight bookmarks and on-device E2EE (Protocol `20`) while tightening restrictions (v2.1/v2.2+ disabled USB mass storage / raw access). Most major Plaud features live in their cloud/app rather than device firmware, and avoiding the official app prevents unwanted auto-updates.
+  - **Forward compatibility:** If the device is ever upgraded to Protocol `20`, `tools/plaud-protocol/` already implements the RSA-2048 pre-handshake, ChaCha20-Poly1305 BLE/Wi-Fi session cipher, and `PLAUD.AI` `segment_size = 80` decryption (re-run `plaud-probe provision` once after upgrading if the app rotates the E2EE keypair). Protocol `30` (ECC `0xFE30`, currently Plaud One) is not yet implemented.
 - Protocol version (`proto_ver`):
   - `< 20`: Plaintext BLE protocol (**our Plaud Note uses `10`**).
   - `20`: RSA-2048 pre-handshake + ChaCha20-Poly1305 session (newer firmware / Note Pro `881`).
