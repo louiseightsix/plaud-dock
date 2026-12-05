@@ -55,7 +55,7 @@
 - [ ] Document pinout & wiring diagram in `hardware/electronics/`
 - [ ] Breadboard & verify power architecture (3.3V deep-sleep draw, Hall-sensor wake, switched 5V Plaud charging)
 - [x] Scaffold `firmware/` (`esp-idf-svc` + `esp32-nimble` Rust project) importing shared `plaud-protocol` crate (Stage 1 bench prototype compiled for **ESP32-C3 SuperMini**: BLE discovery → Handshake → `OpenWifiReq` → NimBLE teardown → 2.4 GHz Wi-Fi Fast Transfer `:8081` WebSocket streaming check)
-- [ ] Flash & hardware-test Stage 1 BLE + Wi-Fi Fast Transfer firmware on the ESP32-C3 SuperMini against the real Plaud Note
+- [x] Flash & hardware-test Stage 1 BLE + Wi-Fi Fast Transfer firmware on the **ESP32-C3 SuperMini** against the real Plaud Note — **VERIFIED END-TO-END!** Pulled 30,400 B recording in `0.11 s` (**260.1 KB/s**), verified bare 80-byte CELT Opus frames (`0xB8`/`0xB9`), `193 KB` free heap remaining!
 - [ ] Implement microSD storage + local sync ledger (avoiding duplicate pulls/uploads)
 - [ ] Implement full state machine: wake → charge enable → BLE handshake → Wi-Fi Fast Transfer pull to SD → home Wi-Fi upload to Worker → sleep
 - [ ] Measure real battery life & end-to-end sync timing
