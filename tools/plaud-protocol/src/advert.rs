@@ -147,12 +147,12 @@ pub fn parse_framed_manufacturer_data(b: &[u8]) -> Option<PlaudAdvertisement> {
             if (8..=10).contains(&sl) && s_end <= b.len() {
                 let serial = bytes_to_upper_hex(&b[s_at + 1..s_end]);
                 if KNOWN_PREFIXES.iter().any(|p| serial.starts_with(p)) {
-                    // On Note Pro (S=8): bytes 11..19 = serial, byte 19 = bind/flags, bytes 20..22 = proto_ver u16 LE.
-                    // Generalize relative to `s_end`: if 3 bytes follow (`[flags][proto u16]`), parse `s_end + 1..s_end + 3`.
-                    let protocol_version = if s_end + 3 <= b.len() {
-                        Some(u16::from_le_bytes([b[s_end + 1], b[s_end + 2]]))
-                    } else if s_end + 2 <= b.len() {
-                        Some(u16::from_le_bytes([b[s_end], b[s_end + 1]]))
+                    // Protocol version lives at bytes 20..22 (offset 18..20 after the 2-byte
+                    // company ID) on both 8-byte serial Note Pro (1-byte pad at byte 19) and
+                    // 9-byte serial original Plaud Note (serial ends right at byte 20).
+                    let proto_off = s_end.max(20);
+                    let protocol_version = if proto_off + 2 <= b.len() {
+                        Some(u16::from_le_bytes([b[proto_off], b[proto_off + 1]]))
                     } else {
                         None
                     };
@@ -212,25 +212,26 @@ mod tests {
 
     #[test]
     fn parses_original_plaud_note_9_byte_serial() {
-        // [company=0x005D][n=2][project=888 (0x0378)][L=4][ver=4B][S=9][serial 9B][flags=1][proto=20]
+        // Real Plaud Note (888) layout on company ID 0x0059:
+        // [company=0x0059][n=2][project=888 (0x0378)][L=4][ver=4B][S=9][serial 9B][proto=10 u16 LE][04][4B][01][01]
         let mut raw = Vec::new();
-        raw.extend_from_slice(&0x005Du16.to_le_bytes());
+        raw.extend_from_slice(&0x0059u16.to_le_bytes());
         raw.push(2);
         raw.extend_from_slice(&888u16.to_le_bytes());
         raw.push(4);
-        raw.extend_from_slice(&[0x01, 0x00, 0x00, 0x00]);
+        raw.extend_from_slice(&[0x56, 0x5F, 0x00, 0x00]);
         raw.push(9);
         raw.extend_from_slice(&[0x88, 0x81, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF]);
-        raw.push(0x01); // bind flag
-        raw.extend_from_slice(&20u16.to_le_bytes());
+        raw.extend_from_slice(&10u16.to_le_bytes());
+        raw.extend_from_slice(&[0x04, 0xAA, 0xBB, 0xCC, 0xDD, 0x01, 0x01]);
 
         let adv = parse_framed_manufacturer_data(&raw).expect("should parse 888 advert");
-        assert_eq!(adv.company_id, 0x005D);
+        assert_eq!(adv.company_id, 0x0059);
         assert_eq!(adv.project_code, Some(888));
         assert_eq!(adv.model, PlaudModel::Note);
         assert_eq!(adv.serial, "888123456789ABCDEF");
-        assert_eq!(adv.protocol_version, Some(20));
-        assert!(adv.is_encrypted());
+        assert_eq!(adv.protocol_version, Some(10));
+        assert!(!adv.is_encrypted());
         assert_eq!(adv.fallback_wifi_ssid(), "PlaudCDEF");
         assert_eq!(adv.fallback_wifi_password(), "89ABCDEF");
     }

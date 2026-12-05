@@ -170,6 +170,8 @@ impl PlaudBleSession {
         p.subscribe(&notify_char)
             .await
             .context("subscribing to 0x2BB0 notifications")?;
+        // Give CoreBluetooth/BlueZ a brief moment to finish MTU negotiation before first write.
+        tokio::time::sleep(Duration::from_millis(250)).await;
 
         let (tx, rx) = mpsc::unbounded_channel();
         let mut notifications = p.notifications().await?;
