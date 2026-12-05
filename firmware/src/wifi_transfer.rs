@@ -67,18 +67,8 @@ pub fn run_plaud_wifi_transfer(
     info!("[Wi-Fi] Waiting 2s for Plaud Note hotspot '{ssid}' to boot...");
     FreeRtos::delay_ms(2000);
 
-    let wifi_config = Configuration::Client(ClientConfiguration {
-        ssid: ssid
-            .try_into()
-            .map_err(|_| anyhow::anyhow!("Plaud SSID too long: {ssid}"))?,
-        password: password
-            .try_into()
-            .map_err(|_| anyhow::anyhow!("Plaud password too long"))?,
-        auth_method: AuthMethod::WPA2Personal,
-        ..Default::default()
-    });
-
-    wifi.set_configuration(&wifi_config)?;
+    // Start in STA mode first so we can scan for the Plaud hotspot and detect its exact channel & auth method.
+    wifi.set_configuration(&Configuration::Client(ClientConfiguration::default()))?;
     wifi.start()?;
 
     // Tune TX power for ESP32-C3 SuperMini ceramic antenna stability (default 34 = 8.5 dBm).
@@ -93,9 +83,68 @@ pub fn run_plaud_wifi_transfer(
         warn!("[Wi-Fi] esp_wifi_set_max_tx_power({tx_power_qdbm}) returned {rc}");
     }
 
+    let mut matched_ap: Option<(u8, Option<AuthMethod>, i8)> = None;
+    for scan_try in 1..=6 {
+        info!("[Wi-Fi] Scanning 2.4 GHz for '{ssid}' (scan {scan_try}/6)...");
+        match wifi.scan() {
+            Ok(mut aps) => {
+                aps.sort_by(|a, b| b.signal_strength.cmp(&a.signal_strength));
+                info!("[Wi-Fi] Scan found {} AP(s).", aps.len());
+                for ap in aps.iter().take(6) {
+                    info!(
+                        "  [AP] ssid='{}' ch={} rssi={}dBm auth={:?}",
+                        ap.ssid, ap.channel, ap.signal_strength, ap.auth_method
+                    );
+                }
+                if let Some(found) = aps.iter().find(|ap| ap.ssid.as_str() == ssid) {
+                    info!(
+                        "[Wi-Fi] Matched Plaud AP '{}': ch={} rssi={}dBm auth={:?}",
+                        found.ssid, found.channel, found.signal_strength, found.auth_method
+                    );
+                    matched_ap = Some((found.channel, found.auth_method, found.signal_strength));
+                    break;
+                }
+            }
+            Err(e) => {
+                warn!("[Wi-Fi] scan {scan_try} error: {e:?}");
+            }
+        }
+        FreeRtos::delay_ms(2000);
+    }
+
+    let (channel, detected_auth) = match matched_ap {
+        Some((ch, auth, _rssi)) => (Some(ch), auth),
+        None => {
+            warn!("[Wi-Fi] '{ssid}' not seen in scans; attempting direct connect anyway...");
+            (None, None)
+        }
+    };
+
+    let auth_method = detected_auth.unwrap_or(AuthMethod::WPA2Personal);
+    let client_password = if auth_method == AuthMethod::None {
+        ""
+    } else {
+        password
+    };
+
+    let wifi_config = Configuration::Client(ClientConfiguration {
+        ssid: ssid
+            .try_into()
+            .map_err(|_| anyhow::anyhow!("Plaud SSID too long: {ssid}"))?,
+        password: client_password
+            .try_into()
+            .map_err(|_| anyhow::anyhow!("Plaud password too long"))?,
+        auth_method,
+        channel,
+        ..Default::default()
+    });
+    wifi.set_configuration(&wifi_config)?;
+
     let mut connected = false;
-    for attempt in 1..=5 {
-        info!("[Wi-Fi] Connecting to Plaud AP '{ssid}' (attempt {attempt}/5)...");
+    for attempt in 1..=4 {
+        info!(
+            "[Wi-Fi] Connecting to Plaud AP '{ssid}' (ch={channel:?} auth={auth_method:?}, attempt {attempt}/4)..."
+        );
         match wifi.connect() {
             Ok(()) => {
                 if let Err(e) = wifi.wait_netif_up() {
@@ -114,7 +163,7 @@ pub fn run_plaud_wifi_transfer(
 
     if !connected {
         let _ = wifi.stop();
-        bail!("Failed to connect to Plaud Note hotspot '{ssid}' after 5 attempts");
+        bail!("Failed to connect to Plaud Note hotspot '{ssid}' after 4 attempts");
     }
 
     let ip_info = wifi.wifi().sta_netif().get_ip_info()?;

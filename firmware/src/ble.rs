@@ -257,7 +257,10 @@ async fn run_ble_phase_async(
                 warn!("[BLE] No handshake reply on attempt 1; retrying...");
             }
             Err(e) => {
-                let _ = client.disconnect();
+                // Let the Plaud Note finish processing OpenWifiRsp before tearing down BLE.
+    FreeRtos::delay_ms(300);
+    let _ = client.disconnect();
+    FreeRtos::delay_ms(300);
                 return Err(e).context("BLE handshake failed");
             }
         }
@@ -277,7 +280,10 @@ async fn run_ble_phase_async(
     );
 
     if !handshake.wifi_supported {
-        let _ = client.disconnect();
+        // Let the Plaud Note finish processing OpenWifiRsp before tearing down BLE.
+    FreeRtos::delay_ms(300);
+    let _ = client.disconnect();
+    FreeRtos::delay_ms(300);
         bail!("Plaud Note reported wifi_supported=false");
     }
 
@@ -311,7 +317,10 @@ async fn run_ble_phase_async(
         open_rsp.ssid
     );
 
+    // Let the Plaud Note finish processing OpenWifiRsp before tearing down BLE.
+    FreeRtos::delay_ms(300);
     let _ = client.disconnect();
+    FreeRtos::delay_ms(300);
 
     if open_rsp.status != 0 && open_rsp.status != 2 {
         bail!(
