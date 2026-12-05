@@ -1,6 +1,6 @@
 # Hardware BOM & Physical Budget (Draft)
 
-> Status: **Draft — finalize MCU and power/trigger circuit after the Plaud Note USB power-meter bench test.**
+> Status: **Draft — finalizing BOM is currently blocked on (1) measuring Plaud Note 5V draw when already fully charged (~99–100%) to decide Option A vs. Option B, and (2) checking the on-hand Nokia phone battery's exact model, dimensions, and resting voltage.**
 
 ## Reference Dimensions & Specs — Plaud Note
 

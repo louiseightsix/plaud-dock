@@ -2,7 +2,11 @@
 
 > Keep this file updated as tasks complete, decisions lock in, or new blockers emerge.
 
-**Current Phase:** Phase 2 — Cloudflare Backend (scaffolded & unit-tested; ready for real-recording test & deploy) + Phase 3 — Electronics & ESP32-S3 Firmware (unblocked!)
+**Current Phase:** Phase 2 — Cloudflare Backend (scaffolded & unit-tested; ready for real-recording test & deploy) + Phase 3 — Electronics & Firmware (Stage 1 ESP32-C3 Wi-Fi Fast Transfer verified) + Phase 4 — Draft v0.1 CAD built
+
+**Current BOM Blockers (next bench tasks):**
+1. Measure Plaud Note power draw on 5 V when already fully charged (~100% green LED & ~99% re-dock after a quick note) → locks in Option A vs. Option B power/trigger circuit.
+2. Check on-hand Nokia phone battery (model, dimensions, flat condition, resting voltage > 3.0 V) → locks in battery bay size & charger/protection pairing.
 
 ---
 
