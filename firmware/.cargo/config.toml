@@ -1,0 +1,26 @@
+[build]
+# Active default target for `cargo build`:
+# - ESP32-C3 SuperMini (final dock): "riscv32imc-esp-espidf"
+# - Classic ESP32 DevKit (bench):    "xtensa-esp32-espidf"
+# You can switch cleanly at any time via `--target <triple>` (or `cargo build-c3` / `cargo build-esp32`).
+target = "riscv32imc-esp-espidf"
+
+[target.xtensa-esp32-espidf]
+linker = "ldproxy"
+runner = "espflash flash --monitor"
+rustflags = ["--cfg", "espidf_time64"]
+
+[target.riscv32imc-esp-espidf]
+linker = "ldproxy"
+runner = "espflash flash --monitor"
+rustflags = ["--cfg", "espidf_time64"]
+
+[alias]
+build-esp32 = "build --release --target xtensa-esp32-espidf"
+build-c3 = "build --release --target riscv32imc-esp-espidf"
+
+[unstable]
+build-std = ["std", "panic_abort"]
+
+[env]
+ESP_IDF_VERSION = "v5.3.3"

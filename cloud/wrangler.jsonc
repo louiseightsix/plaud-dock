@@ -1,0 +1,40 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "plaud-dock-worker",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-01-15",
+	"observability": {
+		"enabled": true
+	},
+	"r2_buckets": [
+		{
+			"binding": "RECORDINGS",
+			"bucket_name": "plaud-dock-recordings"
+		}
+	],
+	"ai": {
+		"binding": "AI"
+	},
+	"workflows": [
+		{
+			"name": "plaud-transcribe-workflow",
+			"binding": "TRANSCRIBE_WORKFLOW",
+			"class_name": "TranscribeRecordingWorkflow"
+		}
+	],
+	"vars": {
+		// "workers-ai-whisper" | "workers-ai-nova3" | "parakeet"
+		"STT_PROVIDER": "workers-ai-whisper",
+		// Optional BCP-47 language hint (leave empty for auto-detect)
+		"STT_LANGUAGE": "",
+		"WHISPER_MODEL": "@cf/openai/whisper-large-v3-turbo",
+		"NOVA3_MODEL": "@cf/deepgram/nova-3",
+		// Signed link TTL in emails (default: 7 days)
+		"SIGNED_URL_TTL_SECONDS": "604800",
+		// Set to "false" to transcribe & store in R2 without sending emails
+		"EMAIL_ENABLED": "true"
+		// Personal/secret bindings live in gitignored `cloud/.dev.vars` (push via `pnpm secrets:push`):
+		// INGEST_API_TOKEN, DOWNLOAD_SIGNING_SECRET, PUBLIC_BASE_URL, EMAIL_PROVIDER, EMAIL_FROM, EMAIL_TO,
+		// SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS (or RESEND_API_KEY), DISPLAY_TIMEZONE
+	}
+}

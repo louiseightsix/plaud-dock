@@ -1,0 +1,64 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Secrets & local config (NEVER commit Wi-Fi creds, Plaud keys, or API tokens)
+.env
+.env.*
+!.env.example
+.dev.vars
+*.pem
+*.key
+secrets.h
+sdkconfig.local
+keys/
+sn_signature.json
+plaud-keys/
+
+# Private recordings & test captures
+*.ogg
+*.opus
+*.opus.raw
+*.plaud
+*.mp3
+*.wav
+*.m4a
+*.pcap
+*.pcapng
+captures/
+plaud-out/
+
+# Rust host tooling (tools/)
+tools/target/
+
+# Python (tools/ & CAD)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Node / Cloudflare Worker (cloud/)
+node_modules/
+.wrangler/
+dist/
+.mf/
+
+# ESP32 / Firmware (ESP-IDF, PlatformIO, Rust)
+firmware/build/
+firmware/.embuild/
+firmware/.pio/
+firmware/target/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+
+# Hardware / CAD build artifacts
+*.bak
+hardware/electronics/*-backups/
+hardware/electronics/fp-info-cache
+hardware/enclosure/exports/_ghosts/

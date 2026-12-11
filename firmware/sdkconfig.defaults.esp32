@@ -1,0 +1,7 @@
+# Classic ESP32 DevKit (Xtensa) target-specific overrides.
+
+# Console over UART0 via external USB-UART bridge (e.g. CP2102/CH340 on /dev/cu.usbserial-*)
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+
+# Classic ESP32 has a dual-mode BT controller; restrict to BLE-only for NimBLE to save RAM
+CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y

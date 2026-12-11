@@ -1,0 +1,5 @@
+# ESP32-C3 SuperMini (RISC-V) target-specific overrides.
+
+# ESP32-C3 SuperMini uses native USB Serial/JTAG for console/monitor
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

@@ -1,0 +1,37 @@
+# Copy to `.dev.vars` for local `wrangler dev`, and push to production via `pnpm secrets:push`.
+# NEVER commit `.dev.vars` or real secrets!
+
+# Bearer token sent by the ESP32 dock in `Authorization: Bearer <token>` on POST /upload
+INGEST_API_TOKEN=replace-with-long-random-hex-token
+
+# HMAC-SHA256 secret used to sign private GET /recordings/<key>?exp=...&sig=... URLs
+DOWNLOAD_SIGNING_SECRET=replace-with-another-long-random-hex-secret
+
+# Worker public URL + email addresses (kept here so personal email/subdomain stay out of git)
+PUBLIC_BASE_URL=https://plaud-dock-worker.your-subdomain.workers.dev
+EMAIL_PROVIDER=smtp
+EMAIL_FROM=Plaud Dock <you@example.com>
+EMAIL_TO=you@example.com
+
+# SMTP settings (implicit TLS on port 465 or STARTTLS on port 587; port 25 is blocked by Cloudflare)
+# Example: Fastmail (smtp.fastmail.com:465 with an App Password) or any standard SMTP provider
+SMTP_HOST=smtp.example.com
+SMTP_PORT=465
+SMTP_USER=you@example.com
+SMTP_PASS=replace-with-smtp-app-password
+# Optional: "on" (default for port 465), "starttls" (default for port 587)
+# SMTP_TLS=on
+
+# Alternative email provider (if you switch EMAIL_PROVIDER=resend):
+# RESEND_API_KEY=re_replace_me
+
+# Optional: only needed if STT_PROVIDER="parakeet" (OpenAI-compatible /v1/audio/transcriptions endpoint)
+# PARAKEET_API_URL=https://your-parakeet-endpoint.example.com/v1/audio/transcriptions
+# PARAKEET_API_KEY=replace-if-using-parakeet
+# PARAKEET_MODEL=nvidia/parakeet-tdt-0.6b-v2
+
+# Optional overrides:
+# DISPLAY_TIMEZONE=UTC
+# STT_PROVIDER=workers-ai-whisper
+# STT_LANGUAGE=en
+# EMAIL_ENABLED=true

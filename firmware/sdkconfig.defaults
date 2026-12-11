@@ -1,0 +1,33 @@
+# Shared ESP-IDF configuration for both ESP32 DevKit and ESP32-C3 SuperMini.
+# Target-specific overrides live in `sdkconfig.defaults.esp32` and `sdkconfig.defaults.esp32c3`
+# (automatically appended by esp-idf-sys based on the selected target).
+
+# Main task stack size (Rust + NimBLE + Wi-Fi + JSON needs more than ESP-IDF's 3.5 KB default)
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+
+# 1000 Hz FreeRTOS tick for accurate sub-10ms delays
+CONFIG_FREERTOS_HZ=1000
+
+# Enable Bluetooth + NimBLE (BLE only)
+CONFIG_BT_ENABLED=y
+CONFIG_BT_BLUEDROID_ENABLED=n
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_INTERNAL=y
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=2
+CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=256
+CONFIG_BT_NIMBLE_TASK_STACK_SIZE=6144
+
+# 3 MB single app partition on 4 MB flash (BLE + Wi-Fi + std exceeds default 1 MB slot)
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# Keep Wi-Fi buffer memory lean (plenty of headroom on both ESP32 and ESP32-C3)
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=8
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=8
+CONFIG_ESP_WIFI_AMPDU_RX_ENABLED=n
+CONFIG_ESP_WIFI_AMPDU_TX_ENABLED=n
+CONFIG_LWIP_MAX_SOCKETS=8
+
+# Enable FATFS Long File Names (LFN) so filenames like `plaud_<session_id>.ogg` work on microSD
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_MAX_LFN=127
