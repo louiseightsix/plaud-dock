@@ -1,5 +1,5 @@
 //! Lightweight RFC 5321 / 4954 SMTP client built on Cloudflare Workers `cloudflare:sockets`.
-//! Supports implicit TLS (port 465, e.g. Fastmail `smtp.fastmail.com:465`),
+//! Supports implicit TLS (port 465),
 //! STARTTLS upgrade (port 587), AUTH PLAIN & AUTH LOGIN, and UTF-8 MIME multipart emails.
 
 export type SmtpTlsMode = "on" | "starttls" | "off";

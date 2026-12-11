@@ -1,4 +1,4 @@
-//! Email formatting & pluggable delivery via SMTP (`cloudflare:sockets`, e.g. Fastmail) or Resend HTTP API.
+//! Email formatting & pluggable delivery via SMTP (`cloudflare:sockets`) or Resend HTTP API.
 
 import { sendSmtpEmail, type SmtpDialer, type SmtpTlsMode } from "./smtp";
 import { countWords } from "./transcribe";

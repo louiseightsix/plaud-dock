@@ -10,12 +10,15 @@ Thumbs.db
 .env.*
 !.env.example
 .dev.vars
+.dev.vars.*
+!.dev.vars.example
 *.pem
 *.key
 secrets.h
 sdkconfig.local
 keys/
 sn_signature.json
+bind_token.txt
 plaud-keys/
 
 # Private recordings & test captures

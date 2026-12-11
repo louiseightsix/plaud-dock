@@ -14,7 +14,7 @@ EMAIL_FROM=Plaud Dock <you@example.com>
 EMAIL_TO=you@example.com
 
 # SMTP settings (implicit TLS on port 465 or STARTTLS on port 587; port 25 is blocked by Cloudflare)
-# Example: Fastmail (smtp.fastmail.com:465 with an App Password) or any standard SMTP provider
+# Use your SMTP provider's host, port, and App Password / SMTP credentials
 SMTP_HOST=smtp.example.com
 SMTP_PORT=465
 SMTP_USER=you@example.com
