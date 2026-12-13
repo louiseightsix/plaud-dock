@@ -25,6 +25,10 @@ SMTP_PASS=replace-with-smtp-app-password
 # Alternative email provider (if you switch EMAIL_PROVIDER=resend):
 # RESEND_API_KEY=re_replace_me
 
+# Google Gemini API key for default `STT_PROVIDER=gemini` (`gemini-transcribe-1`, up to 8-hour audio)
+# Use a Paid-tier Google AI Studio API key so private recordings are never logged/used for training.
+GEMINI_API_KEY=replace-with-gemini-api-key
+
 # Optional: only needed if STT_PROVIDER="parakeet" (OpenAI-compatible /v1/audio/transcriptions endpoint)
 # PARAKEET_API_URL=https://your-parakeet-endpoint.example.com/v1/audio/transcriptions
 # PARAKEET_API_KEY=replace-if-using-parakeet
@@ -32,6 +36,9 @@ SMTP_PASS=replace-with-smtp-app-password
 
 # Optional overrides:
 # DISPLAY_TIMEZONE=UTC
-# STT_PROVIDER=workers-ai-whisper
-# STT_LANGUAGE=en
+# STT_PROVIDER=gemini
+# GEMINI_MODEL=gemini-transcribe-1
+# GEMINI_TRANSCRIBE_MODE=smart
+# GEMINI_CUSTOM_VOCABULARY=Plaud,Cloudflare
+# STT_LANGUAGE=en-US
 # EMAIL_ENABLED=true

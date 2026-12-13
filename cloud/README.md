@@ -11,8 +11,9 @@ Serverless ingest, private audio storage, async transcription, and email deliver
    - Rejects empty 0-byte uploads, normalizes `X-Plaud-Recorded-At`, and deduplicates by `sessionId` (pass `?force=1` to overwrite and re-run).
    - Starts `TranscribeRecordingWorkflow` and immediately returns `200 OK` so the ESP32 can sleep. If Workflow creation fails on a fresh upload, the orphan R2 object is removed so the dock retries cleanly.
 3. **`TranscribeRecordingWorkflow`**
-   - **Step 1 (`transcribe-recording`):** Reads audio from R2, parses Ogg Opus duration from container headers, transcribes via `STT_PROVIDER`:
-     - `workers-ai-whisper` *(default)* — `@cf/openai/whisper-large-v3-turbo` (`vad_filter: true`, optional `STT_LANGUAGE`)
+   - **Step 1 (`transcribe-recording`):** Inspects Ogg Opus duration via low-memory R2 byte-range reads, then transcribes via `STT_PROVIDER`:
+     - `gemini` *(default)* — Google `gemini-transcribe-1` (up to 8 hours per recording; streams R2 audio straight to the Gemini Files API, runs background Interactions API in `smart` mode, and immediately `DELETE`s the temporary file)
+     - `workers-ai-whisper` — `@cf/openai/whisper-large-v3-turbo` (`vad_filter: true`, ~24 MB limit)
      - `workers-ai-nova3` — `@cf/deepgram/nova-3` on Workers AI (`smart_format`, `paragraphs`, `mip_opt_out: true`)
      - `parakeet` — external OpenAI-compatible `/v1/audio/transcriptions` endpoint (`PARAKEET_API_URL` + `PARAKEET_API_KEY`)
      Saves `.txt` and `.json` transcripts back into R2 (`transcripts/...`).

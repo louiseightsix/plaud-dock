@@ -1,9 +1,9 @@
 //! Testable transcription workflow pipeline (decoupled from `cloudflare:workers` runtime imports).
 
 import { renderTranscriptEmail, sendTranscriptEmail } from "./email";
-import { inspectOggOpus } from "./ogg";
+import { inspectOggOpus, inspectOggOpusFromR2, type OggOpusInfo } from "./ogg";
 import { buildSignedRecordingUrl } from "./signing";
-import { countWords, transcribeAudio } from "./transcribe";
+import { countWords, resolveSttProvider, transcribeAudio, transcribeAudioInput } from "./transcribe";
 import type {
   Env,
   TranscribeJobParams,
@@ -49,18 +49,44 @@ export async function runTranscriptionPipeline(
     "transcribe-recording",
     {
       retries: { limit: 3, delay: "10 seconds", backoff: "exponential" },
-      timeout: "5 minutes",
+      timeout: "30 minutes",
     },
     async () => {
-      const obj = await env.RECORDINGS.get(job.r2Key);
-      if (!obj) {
-        throw new Error(`Recording not found in R2: ${job.r2Key}`);
-      }
-
-      const audioBytes = new Uint8Array(await obj.arrayBuffer());
-      const oggInfo = inspectOggOpus(audioBytes);
       const filename = job.r2Key.split("/").pop() ?? `plaud_${job.sessionId}.ogg`;
-      const result = await transcribeAudio(env, audioBytes, filename, job.contentType);
+      const provider = resolveSttProvider(env);
+
+      let oggInfo: OggOpusInfo;
+      let result: TranscriptionResult;
+
+      if (provider === "gemini") {
+        // Stream R2 -> Gemini Files API without loading multi-hour recordings into Worker RAM.
+        const head = await env.RECORDINGS.head(job.r2Key);
+        if (!head) {
+          throw new Error(`Recording not found in R2: ${job.r2Key}`);
+        }
+        oggInfo = await inspectOggOpusFromR2(env.RECORDINGS, job.r2Key, head.size);
+        const obj = await env.RECORDINGS.get(job.r2Key);
+        if (!obj || !obj.body) {
+          throw new Error(`Recording not found in R2: ${job.r2Key}`);
+        }
+        result = await transcribeAudioInput(
+          env,
+          { kind: "stream", stream: obj.body, sizeBytes: obj.size },
+          filename,
+          job.contentType,
+          { durationSec: job.durationSec ?? oggInfo.durationSec },
+        );
+      } else {
+        const obj = await env.RECORDINGS.get(job.r2Key);
+        if (!obj) {
+          throw new Error(`Recording not found in R2: ${job.r2Key}`);
+        }
+        const audioBytes = new Uint8Array(await obj.arrayBuffer());
+        oggInfo = inspectOggOpus(audioBytes);
+        result = await transcribeAudio(env, audioBytes, filename, job.contentType, {
+          durationSec: job.durationSec ?? oggInfo.durationSec,
+        });
+      }
 
       const resolvedDuration = result.durationSec ?? job.durationSec ?? oggInfo.durationSec;
       const enriched: TranscriptionResult = {

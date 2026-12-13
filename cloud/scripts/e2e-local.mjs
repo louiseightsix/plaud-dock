@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 //! Local end-to-end integration test running the REAL Cloudflare `workerd` runtime via `wrangler dev`
 //! (real R2 emulation + real local Cloudflare Workflows engine + real `cloudflare:sockets` TCP SMTP)
-//! against local mock Parakeet HTTP + local TCP SMTP servers.
+//! against local mock Gemini Files/Interactions HTTP + local TCP SMTP servers.
 //!
 //! Uses a built-in synthetic RFC 7845 Ogg Opus fixture by default so `pnpm test:e2e` works on a fresh
 //! clone with zero external files. Optionally pass a real `.ogg` path as the first CLI argument.
@@ -21,7 +21,7 @@ const INGEST_TOKEN = "local-e2e-ingest-token";
 const SIGNING_SECRET = "local-e2e-signing-secret";
 const SMTP_USER = "owner@smtp.example";
 const SMTP_PASS = "local-e2e-app-password";
-const PARAKEET_KEY = "pk_local_e2e_key";
+const GEMINI_KEY = "AIza_local_e2e_key";
 
 function oggCrc32(page) {
   let crc = 0;
@@ -255,45 +255,114 @@ async function main() {
     `[e2e] Using ${customAudioPath ? `recording ${customAudioPath}` : "synthetic Ogg Opus fixture"} (${realOgg.byteLength} B, sha256=${realOggHash.slice(0, 12)}...)`,
   );
 
-  const parakeetCalls = [];
+  const geminiUploads = [];
+  const geminiInteractions = [];
+  const geminiDeletes = [];
+  let mockHttpBase = "";
 
-  // 1. Start local mock Parakeet HTTP server
+  // 1. Start local mock Gemini Files API + Interactions API HTTP server
   const mockHttpServer = http.createServer(async (req, res) => {
     try {
       const bodyBuf = await readIncomingBody(req);
-      if (req.method === "POST" && req.url === "/v1/audio/transcriptions") {
-        assert.equal(req.headers.authorization, `Bearer ${PARAKEET_KEY}`);
-        const formReq = new Request("http://mock.local/v1/audio/transcriptions", {
-          method: "POST",
-          headers: { "content-type": req.headers["content-type"] ?? "" },
-          body: bodyBuf,
-        });
-        const form = await formReq.formData();
-        const file = form.get("file");
-        assert.ok(file && typeof file !== "string", "multipart file field missing");
-        const uploadedBytes = Buffer.from(await file.arrayBuffer());
-        parakeetCalls.push({
-          filename: file.name,
-          size: uploadedBytes.byteLength,
-          sha256: sha256Hex(uploadedBytes),
-          model: form.get("model"),
-          responseFormat: form.get("response_format"),
-        });
 
+      if (req.method === "POST" && req.url === "/upload/v1beta/files") {
+        assert.equal(req.headers["x-goog-api-key"], GEMINI_KEY);
+        assert.equal(req.headers["x-goog-upload-protocol"], "resumable");
+        assert.equal(req.headers["x-goog-upload-command"], "start");
+        const meta = JSON.parse(bodyBuf.toString("utf8"));
+        const uploadId = `file_${geminiUploads.length + 1}`;
+        res.writeHead(200, {
+          "x-goog-upload-url": `${mockHttpBase}/upload/session/${uploadId}?name=${encodeURIComponent(meta?.file?.display_name ?? "audio.ogg")}`,
+        });
+        res.end();
+        return;
+      }
+
+      if (req.method === "POST" && req.url?.startsWith("/upload/session/")) {
+        assert.equal(req.headers["x-goog-upload-command"], "upload, finalize");
+        const parsedUrl = new URL(req.url, mockHttpBase);
+        const uploadId = parsedUrl.pathname.split("/").pop();
+        const filename = parsedUrl.searchParams.get("name") ?? "audio.ogg";
+        geminiUploads.push({
+          uploadId,
+          filename,
+          size: bodyBuf.byteLength,
+          sha256: sha256Hex(bodyBuf),
+        });
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(
           JSON.stringify({
-            text: `Local workerd E2E transcript #${parakeetCalls.length} for Plaud recording.`,
-            language: "en",
-            segments: [
+            file: {
+              name: `files/${uploadId}`,
+              displayName: filename,
+              mimeType: "audio/ogg",
+              sizeBytes: String(bodyBuf.byteLength),
+              uri: `${mockHttpBase}/v1beta/files/${uploadId}`,
+              state: "ACTIVE",
+            },
+          }),
+        );
+        return;
+      }
+
+      if (req.method === "POST" && req.url === "/v1beta/interactions") {
+        assert.equal(req.headers["x-goog-api-key"], GEMINI_KEY);
+        const payload = JSON.parse(bodyBuf.toString("utf8"));
+        const interactionId = `v1_local_${geminiInteractions.length + 1}`;
+        geminiInteractions.push({ id: interactionId, payload, polls: 0 });
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            id: interactionId,
+            status: "in_progress",
+            model: payload.model,
+          }),
+        );
+        return;
+      }
+
+      if (req.method === "GET" && req.url?.startsWith("/v1beta/interactions/")) {
+        assert.equal(req.headers["x-goog-api-key"], GEMINI_KEY);
+        const interactionId = req.url.split("/").pop();
+        const idx = geminiInteractions.findIndex((it) => it.id === interactionId);
+        assert.ok(idx !== -1, `Unknown interaction ${interactionId}`);
+        geminiInteractions[idx].polls += 1;
+        const n = idx + 1;
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            id: interactionId,
+            status: "completed",
+            steps: [
               {
-                start: 0,
-                end: 7.6,
-                text: `Local workerd E2E transcript #${parakeetCalls.length} for Plaud recording.`,
+                type: "model_output",
+                content: [
+                  {
+                    type: "text",
+                    text: `Local workerd E2E transcript #${n} for Plaud recording.`,
+                    annotations: [
+                      {
+                        type: "word_info",
+                        text: "Local",
+                        language_code: "en-US",
+                        start_offset: "0.100s",
+                        end_offset: "0.400s",
+                      },
+                    ],
+                  },
+                ],
               },
             ],
           }),
         );
+        return;
+      }
+
+      if (req.method === "DELETE" && req.url?.startsWith("/v1beta/files/")) {
+        assert.equal(req.headers["x-goog-api-key"], GEMINI_KEY);
+        geminiDeletes.push(req.url);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end("{}");
         return;
       }
 
@@ -308,7 +377,7 @@ async function main() {
 
   await new Promise((r) => mockHttpServer.listen(0, "127.0.0.1", r));
   const mockHttpPort = mockHttpServer.address().port;
-  const mockHttpBase = `http://127.0.0.1:${mockHttpPort}`;
+  mockHttpBase = `http://127.0.0.1:${mockHttpPort}`;
 
   // 2. Start local TCP SMTP server to verify real `cloudflare:sockets` delivery from workerd
   const { server: mockSmtpServer, messages: smtpMessages } = startMockSmtpServer(
@@ -318,7 +387,7 @@ async function main() {
   await new Promise((r) => mockSmtpServer.listen(0, "127.0.0.1", r));
   const mockSmtpPort = mockSmtpServer.address().port;
   console.log(
-    `[e2e] Mock Parakeet on ${mockHttpBase}, Mock TCP SMTP on 127.0.0.1:${mockSmtpPort}`,
+    `[e2e] Mock Gemini API on ${mockHttpBase}, Mock TCP SMTP on 127.0.0.1:${mockSmtpPort}`,
   );
 
   // 3. Spawn real `wrangler dev` with isolated temp persistence
@@ -356,11 +425,11 @@ async function main() {
     "--var",
     `SMTP_PASS:${SMTP_PASS}`,
     "--var",
-    `STT_PROVIDER:parakeet`,
+    `STT_PROVIDER:gemini`,
     "--var",
-    `PARAKEET_API_URL:${mockHttpBase}/v1/audio/transcriptions`,
+    `GEMINI_API_BASE_URL:${mockHttpBase}`,
     "--var",
-    `PARAKEET_API_KEY:${PARAKEET_KEY}`,
+    `GEMINI_API_KEY:${GEMINI_KEY}`,
     "--var",
     `PUBLIC_BASE_URL:${workerBase}`,
     "--var",
@@ -382,7 +451,7 @@ async function main() {
     const health = await waitForHealth(workerBase);
     console.log("[e2e] Worker healthy:", JSON.stringify(health));
     assert.equal(health.ok, true);
-    assert.equal(health.sttProvider, "parakeet");
+    assert.equal(health.sttProvider, "gemini");
     assert.equal(health.emailProvider, "smtp");
 
     // 4. Auth & empty-body rejections
@@ -438,11 +507,15 @@ async function main() {
     assert.ok(statusJson.transcript?.ogg?.valid, "Expected parsed Ogg Opus metadata in saved JSON");
     assert.ok(statusJson.transcript?.transcript?.durationSec > 1, "Expected Ogg Opus durationSec > 1s");
 
-    // 8. Verify mock Parakeet received exact real `.ogg` bytes
-    assert.equal(parakeetCalls.length, 1);
-    assert.equal(parakeetCalls[0].size, realOgg.byteLength);
-    assert.equal(parakeetCalls[0].sha256, realOggHash);
-    assert.equal(parakeetCalls[0].responseFormat, "verbose_json");
+    // 8. Verify mock Gemini Files + Interactions API streamed exact `.ogg` bytes and deleted temp file
+    assert.equal(geminiUploads.length, 1);
+    assert.equal(geminiUploads[0].size, realOgg.byteLength);
+    assert.equal(geminiUploads[0].sha256, realOggHash);
+    assert.equal(geminiInteractions.length, 1);
+    assert.equal(geminiInteractions[0].payload.model, "gemini-transcribe-1");
+    assert.equal(geminiInteractions[0].payload.background, true);
+    assert.equal(geminiInteractions[0].payload.generation_config.transcription_config.mode, "smart");
+    assert.equal(geminiDeletes.length, 1);
 
     // 9. Verify real TCP SMTP server received authenticated multipart MIME email
     assert.equal(smtpMessages.length, 1);
@@ -526,7 +599,9 @@ async function main() {
       reprocessJson.workflowId,
     );
     assert.equal(reprocessStatus.workflow.status, "complete");
-    assert.equal(parakeetCalls.length, 2);
+    assert.equal(geminiUploads.length, 2);
+    assert.equal(geminiInteractions.length, 2);
+    assert.equal(geminiDeletes.length, 2);
     assert.equal(smtpMessages.length, 2);
 
     console.log("[e2e] ALL LOCAL WORKERD + R2 + WORKFLOWS + CLOUDFLARE:SOCKETS SMTP E2E CHECKS PASSED!");

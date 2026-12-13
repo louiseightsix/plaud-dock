@@ -106,7 +106,7 @@ async function main() {
 
   const workflowId = uploadJson.workflowId || `plaud-${sessionId}`;
   console.log(`[smoke] Polling workflow ${workflowId} ...`);
-  const deadline = Date.now() + 180_000;
+  const deadline = Date.now() + 900_000;
   let statusJson = null;
 
   while (Date.now() < deadline) {

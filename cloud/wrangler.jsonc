@@ -23,10 +23,13 @@
 		}
 	],
 	"vars": {
-		// "workers-ai-whisper" | "workers-ai-nova3" | "parakeet"
-		"STT_PROVIDER": "workers-ai-whisper",
-		// Optional BCP-47 language hint (leave empty for auto-detect)
+		// "gemini" | "workers-ai-whisper" | "workers-ai-nova3" | "parakeet"
+		"STT_PROVIDER": "gemini",
+		// Optional BCP-47 language hint (leave empty for auto-detect across 93 languages)
 		"STT_LANGUAGE": "",
+		"GEMINI_MODEL": "gemini-transcribe-1",
+		// "smart" (clean paragraphs, lists, filler cleanup) | "verbatim"
+		"GEMINI_TRANSCRIBE_MODE": "smart",
 		"WHISPER_MODEL": "@cf/openai/whisper-large-v3-turbo",
 		"NOVA3_MODEL": "@cf/deepgram/nova-3",
 		// Signed link TTL in emails (default: 7 days)
@@ -34,7 +37,7 @@
 		// Set to "false" to transcribe & store in R2 without sending emails
 		"EMAIL_ENABLED": "true"
 		// Personal/secret bindings live in gitignored `cloud/.dev.vars` (push via `pnpm secrets:push`):
-		// INGEST_API_TOKEN, DOWNLOAD_SIGNING_SECRET, PUBLIC_BASE_URL, EMAIL_PROVIDER, EMAIL_FROM, EMAIL_TO,
-		// SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS (or RESEND_API_KEY), DISPLAY_TIMEZONE
+		// INGEST_API_TOKEN, DOWNLOAD_SIGNING_SECRET, GEMINI_API_KEY, PUBLIC_BASE_URL, EMAIL_PROVIDER,
+		// EMAIL_FROM, EMAIL_TO, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS (or RESEND_API_KEY), DISPLAY_TIMEZONE
 	}
 }

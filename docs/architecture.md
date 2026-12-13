@@ -21,7 +21,7 @@ flowchart LR
     Worker -- "Stream raw .ogg" --> R2["Private Cloudflare R2"]
     Worker -- "Enqueue async job" --> WF["Cloudflare Workflow"]
     WF -- "Fetch audio" --> R2
-    WF -- "Transcribe" --> STT["Whisper / Nova-3 / Parakeet"]
+    WF -- "Transcribe" --> STT["Gemini Transcribe 1 / Whisper / Nova-3 / Parakeet"]
     WF -- "Transcript + HMAC-signed R2 link" --> Email["SMTP / Resend"]
 ```
 
@@ -66,7 +66,8 @@ Protocol framing, BLE advertisements, Wi-Fi Fast Transfer PDUs, Ogg Opus muxing,
   - Dock uploads authenticate with a static Bearer token (`INGEST_API_TOKEN`) stored as a Worker secret.
   - The R2 bucket stays **100% private** with no public access or S3 credentials required. Emails embed a time-limited HMAC-SHA256 signed Worker URL (`GET /recordings/<key>?exp=...&sig=...`) that verifies the signature and streams from R2 with full HTTP `Range` support for in-browser playback (`&download=1` forces attachment download).
 - **Pluggable STT (`STT_PROVIDER`):**
-  - `workers-ai-whisper` *(default)* — `@cf/openai/whisper-large-v3-turbo` on Cloudflare Workers AI (~24 MB per-request limit; Plaud Ogg Opus is ~7–14 MB/hr).
+  - `gemini` *(default)* — Google `gemini-transcribe-1` (streams R2 audio directly to Gemini Files API + async Interactions API in `smart` mode for recordings up to 8 hours, then deletes the temporary file immediately).
+  - `workers-ai-whisper` — `@cf/openai/whisper-large-v3-turbo` on Cloudflare Workers AI (~24 MB per-request limit; Plaud Ogg Opus is ~7–14 MB/hr).
   - `workers-ai-nova3` — `@cf/deepgram/nova-3` on Workers AI.
   - `parakeet` — external OpenAI-compatible `/v1/audio/transcriptions` endpoint (e.g., self-hosted or hosted NVIDIA Parakeet).
 - **Pluggable Email (`EMAIL_PROVIDER`):**

@@ -1,4 +1,4 @@
-export type SttProvider = "workers-ai-whisper" | "workers-ai-nova3" | "parakeet";
+export type SttProvider = "gemini" | "workers-ai-whisper" | "workers-ai-nova3" | "parakeet";
 export type EmailProvider = "smtp" | "resend";
 
 export interface TranscribeJobParams {
@@ -62,6 +62,11 @@ export interface Env {
   // Plain vars (wrangler.jsonc)
   STT_PROVIDER?: string;
   STT_LANGUAGE?: string;
+  GEMINI_MODEL?: string;
+  GEMINI_TRANSCRIBE_MODE?: string;
+  GEMINI_DIARIZATION?: string;
+  GEMINI_CUSTOM_VOCABULARY?: string;
+  GEMINI_API_BASE_URL?: string;
   WHISPER_MODEL?: string;
   NOVA3_MODEL?: string;
   SIGNED_URL_TTL_SECONDS?: string;
@@ -76,6 +81,7 @@ export interface Env {
   // Secrets (`wrangler secret put` / `.dev.vars` / `pnpm secrets:push`)
   INGEST_API_TOKEN: string;
   DOWNLOAD_SIGNING_SECRET: string;
+  GEMINI_API_KEY?: string;
   RESEND_API_KEY?: string;
   SMTP_HOST?: string;
   SMTP_PORT?: string;

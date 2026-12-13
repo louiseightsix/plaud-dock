@@ -7,7 +7,7 @@ import {
   resolveEmailProvider,
   sendTranscriptEmail,
 } from "./email";
-import { inspectOggOpus } from "./ogg";
+import { inspectOggOpus, inspectOggOpusFromR2 } from "./ogg";
 import { runTranscriptionPipeline, type StepRunner } from "./pipeline";
 import { buildSignedRecordingUrl, verifyBearerToken, verifySignedRecordingRequest } from "./signing";
 import {
@@ -389,17 +389,266 @@ describe("Ogg Opus container inspection", () => {
     expect(info.pageCount).toBe(5);
     expect(info.durationSec).toBeCloseTo((150 * 960 - 312) / 48_000, 2);
   });
+
+  it("extracts exact duration from >256 KB R2 Ogg Opus recordings via 4 KB head + 64 KB suffix range reads", async () => {
+    const largeOgg = buildSyntheticOggOpus(4_000); // ~326 KB (> 256 KB full-read threshold, 80s audio)
+    expect(largeOgg.byteLength).toBeGreaterThan(262_144);
+
+    const { env } = createMockEnv();
+    await env.RECORDINGS.put("recordings/2026-12-12/large.ogg", largeOgg);
+
+    const fullInfo = inspectOggOpus(largeOgg);
+    const rangedInfo = await inspectOggOpusFromR2(
+      env.RECORDINGS,
+      "recordings/2026-12-12/large.ogg",
+      largeOgg.byteLength,
+    );
+
+    expect(rangedInfo.valid).toBe(true);
+    expect(rangedInfo.channels).toBe(fullInfo.channels);
+    expect(rangedInfo.preSkip).toBe(fullInfo.preSkip);
+    expect(rangedInfo.inputSampleRate).toBe(fullInfo.inputSampleRate);
+    expect(rangedInfo.lastGranulePosition).toBe(fullInfo.lastGranulePosition);
+    expect(rangedInfo.durationSec).toBe(fullInfo.durationSec);
+  });
 });
 
 describe("STT transcription adapters", () => {
   it("resolves provider aliases cleanly", () => {
     const { env } = createMockEnv();
     expect(resolveSttProvider(env)).toBe("workers-ai-whisper");
+    expect(resolveSttProvider({ ...env, GEMINI_API_KEY: "AIza-test" })).toBe("gemini");
+    expect(resolveSttProvider({ ...env, STT_PROVIDER: "gemini" })).toBe("gemini");
+    expect(resolveSttProvider({ ...env, STT_PROVIDER: "gemini-transcribe-1" })).toBe("gemini");
     expect(resolveSttProvider({ ...env, STT_PROVIDER: "nova-3" })).toBe("workers-ai-nova3");
     expect(resolveSttProvider({ ...env, STT_PROVIDER: "workers-ai-nova3" })).toBe(
       "workers-ai-nova3",
     );
     expect(resolveSttProvider({ ...env, STT_PROVIDER: "parakeet" })).toBe("parakeet");
+  });
+
+  it("streams audio to Gemini Files API, polls background gemini-transcribe-1 interaction, and always deletes temp file", async () => {
+    const calls: Array<{ url: string; method: string; headers: Headers; bodyText?: string }> = [];
+    let deletedFile = false;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const method = init?.method ?? "GET";
+      const headers = new Headers(init?.headers);
+      let bodyText: string | undefined;
+      if (typeof init?.body === "string") {
+        bodyText = init.body;
+      } else if (init?.body instanceof Uint8Array) {
+        bodyText = `bytes:${init.body.byteLength}`;
+      } else if (init?.body instanceof ReadableStream) {
+        const buf = await new Response(init.body).arrayBuffer();
+        bodyText = `stream:${buf.byteLength}`;
+      }
+      calls.push({ url, method, headers, bodyText });
+
+      if (url === "https://gemini.mock/upload/v1beta/files" && method === "POST") {
+        return new Response("", {
+          status: 200,
+          headers: { "x-goog-upload-url": "https://gemini.mock/upload/session-1" },
+        });
+      }
+      if (url === "https://gemini.mock/upload/session-1" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            file: {
+              name: "files/plaud123",
+              uri: "https://gemini.mock/v1beta/files/plaud123",
+              mimeType: "audio/ogg",
+              state: "PROCESSING",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "https://gemini.mock/v1beta/files/plaud123" && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            name: "files/plaud123",
+            uri: "https://gemini.mock/v1beta/files/plaud123",
+            state: "ACTIVE",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "https://gemini.mock/v1beta/interactions" && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            id: "v1_interaction_42",
+            status: "in_progress",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "https://gemini.mock/v1beta/interactions/v1_interaction_42" && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            id: "v1_interaction_42",
+            status: "completed",
+            steps: [
+              {
+                type: "user_input",
+                content: [{ type: "audio", uri: "https://gemini.mock/v1beta/files/plaud123" }],
+              },
+              {
+                type: "model_output",
+                content: [
+                  {
+                    type: "text",
+                    text: "Formatted Smart transcript from Gemini Transcribe 1.",
+                    annotations: [
+                      {
+                        type: "word_info",
+                        text: "Formatted",
+                        language_code: "en-US",
+                        start_offset: "0.100s",
+                        end_offset: "0.500s",
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "https://gemini.mock/v1beta/files/plaud123" && method === "DELETE") {
+        deletedFile = true;
+        return new Response("{}", { status: 200 });
+      }
+      return new Response("unexpected mock request", { status: 500 });
+    });
+
+    const { env } = createMockEnv({
+      STT_PROVIDER: "gemini",
+      GEMINI_API_KEY: "AIza-secret",
+      GEMINI_API_BASE_URL: "https://gemini.mock",
+      GEMINI_CUSTOM_VOCABULARY: "Plaud, Cloudflare",
+      STT_LANGUAGE: "en-US",
+    });
+
+    const result = await transcribeAudio(
+      env,
+      SAMPLE_OGG,
+      "plaud_1797113382.ogg",
+      "audio/ogg; codecs=opus",
+      { durationSec: 8357.7, pollDelaysMs: [0, 0] },
+    );
+
+    expect(deletedFile).toBe(true);
+    expect(result.provider).toBe("gemini");
+    expect(result.model).toBe("gemini-transcribe-1");
+    expect(result.text).toBe("Formatted Smart transcript from Gemini Transcribe 1.");
+    expect(result.language).toBe("en-US");
+    expect(result.wordCount).toBe(7);
+
+    const interactionPost = calls.find((c) => c.url.endsWith("/v1beta/interactions"));
+    expect(interactionPost).toBeDefined();
+    expect(JSON.parse(interactionPost!.bodyText!)).toEqual({
+      model: "gemini-transcribe-1",
+      background: true,
+      input: [
+        {
+          type: "audio",
+          uri: "https://gemini.mock/v1beta/files/plaud123",
+          mime_type: "audio/ogg",
+        },
+      ],
+      generation_config: {
+        transcription_config: {
+          mode: "smart",
+          language_codes: ["en-US"],
+          custom_vocabulary: ["Plaud", "Cloudflare"],
+        },
+      },
+    });
+  });
+
+  it("still deletes the temporary Gemini file if the background interaction fails, and supports gemini-4-hydrogen fallback", async () => {
+    const deletedFiles: string[] = [];
+    let shouldFail = true;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const method = init?.method ?? "GET";
+
+      if (url.endsWith("/upload/v1beta/files")) {
+        return new Response("", {
+          status: 200,
+          headers: { "x-goog-upload-url": "https://gemini.mock/upload/s2" },
+        });
+      }
+      if (url.endsWith("/upload/s2")) {
+        return new Response(
+          JSON.stringify({
+            file: {
+              name: "files/cleanup99",
+              uri: "https://gemini.mock/v1beta/files/cleanup99",
+              state: "ACTIVE",
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/v1beta/interactions") && method === "POST") {
+        if (shouldFail) {
+          return new Response(
+            JSON.stringify({
+              id: "v1_fail",
+              status: "failed",
+              error: { message: "audio decode failure" },
+            }),
+            { status: 200 },
+          );
+        }
+        const reqJson = JSON.parse(String(init?.body ?? "{}")) as {
+          input: Array<{ type: string; text?: string }>;
+        };
+        expect(reqJson.input[0]?.type).toBe("text");
+        return new Response(
+          JSON.stringify({
+            id: "v1_h2",
+            status: "completed",
+            steps: [
+              { type: "user_input", content: reqJson.input },
+              {
+                type: "model_output",
+                content: [{ type: "text", text: "Hydrogen fallback transcript." }],
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/v1beta/files/cleanup99") && method === "DELETE") {
+        deletedFiles.push(url);
+        return new Response("{}", { status: 200 });
+      }
+      return new Response("unexpected", { status: 500 });
+    });
+
+    const { env } = createMockEnv({
+      STT_PROVIDER: "gemini",
+      GEMINI_API_KEY: "AIza-secret",
+      GEMINI_API_BASE_URL: "https://gemini.mock",
+      GEMINI_MODEL: "gemini-4-hydrogen",
+    });
+
+    await expect(
+      transcribeAudio(env, SAMPLE_OGG, "bad.ogg", "audio/ogg", { pollDelaysMs: [0] }),
+    ).rejects.toThrow(/audio decode failure/);
+    expect(deletedFiles).toHaveLength(1);
+
+    shouldFail = false;
+    const ok = await transcribeAudio(env, SAMPLE_OGG, "ok.ogg", "audio/ogg", { pollDelaysMs: [0] });
+    expect(ok.model).toBe("gemini-4-hydrogen");
+    expect(ok.text).toBe("Hydrogen fallback transcript.");
+    expect(deletedFiles).toHaveLength(2);
   });
 
   it("calls Workers AI whisper-large-v3-turbo with base64 audio, vad_filter, and optional language", async () => {
