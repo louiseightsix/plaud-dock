@@ -2,7 +2,13 @@
 
 import { sendSmtpEmail, type SmtpDialer, type SmtpTlsMode } from "./smtp";
 import { countWords } from "./transcribe";
-import type { EmailProvider, Env, TranscribeJobParams, TranscriptionResult } from "./types";
+import type {
+  EmailProvider,
+  Env,
+  TranscribeJobParams,
+  TranscriptionResult,
+  TranscriptSection,
+} from "./types";
 
 export interface RenderedEmail {
   subject: string;
@@ -23,8 +29,24 @@ export interface PlainTextEmail {
   text: string;
 }
 
+export interface ForwardButtonSpec {
+  label: string;
+  badgeUrl: string;
+  width: number;
+}
+
+export interface ForwardButtonsConfig {
+  fullNote?: ForwardButtonSpec[];
+  bySection?: ForwardButtonSpec[][];
+}
+
 export interface RenderEmailOptions {
   timezone?: string;
+  forwardButtons?: ForwardButtonsConfig;
+}
+
+export function badgeWidthForLabel(label: string): number {
+  return Math.max(96, Math.min(180, label.trim().length * 8 + 28));
 }
 
 function escapeHtml(raw: string): string {
@@ -100,6 +122,50 @@ export function buildSubjectFromTranscript(
   return truncated ? `${candidate}…` : candidate;
 }
 
+export function buildSubjectFromSections(
+  sections: readonly TranscriptSection[] | undefined,
+  fallbackText: string,
+  maxChars = 90,
+): string {
+  if (!sections || sections.length === 0) {
+    return buildSubjectFromTranscript(fallbackText);
+  }
+  const titles = sections.map((s) => s.title.trim()).filter((t) => t.length > 0);
+  if (titles.length === 0) {
+    return buildSubjectFromTranscript(fallbackText);
+  }
+  const combined = titles.join(" · ");
+  if (combined.length <= maxChars) return combined;
+  const sliced = combined.slice(0, maxChars - 1);
+  const lastBreak = Math.max(sliced.lastIndexOf(" · "), sliced.lastIndexOf(" "));
+  const trimmed = (lastBreak > 20 ? sliced.slice(0, lastBreak) : sliced).replace(/[\s·]+$/, "");
+  return `${trimmed}…`;
+}
+
+function renderHtmlParagraphs(rawText: string, paragraphMarginBottom = 14): string {
+  const paragraphs = rawText
+    .replace(/\r\n/g, "\n")
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0);
+
+  if (paragraphs.length === 0) {
+    return `<p style="font-size: 16px; margin: 0 0 ${paragraphMarginBottom}px 0; line-height: 1.65;">(No speech detected in recording)</p>`;
+  }
+
+  return paragraphs
+    .map((para, idx) => {
+      const mb = idx === paragraphs.length - 1 ? 0 : paragraphMarginBottom;
+      const htmlPara = escapeHtml(para).replace(/\n/g, "<br />");
+      return `<p style="font-size: 16px; margin: 0 0 ${mb}px 0; line-height: 1.65;">${htmlPara}</p>`;
+    })
+    .join("\n      ");
+}
+
+function sanitizeCssUrl(url: string): string {
+  return url.replace(/["'\\\r\n)]/g, "");
+}
+
 function withDownloadQuery(signedAudioUrl: string): string {
   try {
     const url = new URL(signedAudioUrl);
@@ -121,13 +187,20 @@ export function renderTranscriptEmail(
   const durationLabel = formatDuration(transcript.durationSec ?? job.durationSec);
   const words = transcript.wordCount ?? countWords(transcript.text);
   const bodyText = transcript.text || "(No speech detected in recording)";
+  const sections = transcript.sections && transcript.sections.length > 0 ? transcript.sections : undefined;
   const downloadUrl = withDownloadQuery(signedAudioUrl);
   const langLabel = transcript.language ? ` | Language: ${transcript.language}` : "";
 
-  const subject = buildSubjectFromTranscript(transcript.text);
+  const subject = buildSubjectFromSections(sections, transcript.text);
+
+  const plainBody = sections
+    ? sections.length === 1
+      ? sections[0]!.text
+      : sections.map((s) => `## ${s.title}\n\n${s.text}`).join("\n\n---\n\n")
+    : bodyText;
 
   const text = [
-    bodyText,
+    plainBody,
     ``,
     `---`,
     `Listen Audio (expires in ${ttlDays}d): ${signedAudioUrl}`,
@@ -139,10 +212,94 @@ export function renderTranscriptEmail(
     `Model:    ${transcript.model}`,
   ].join("\n");
 
+  const forwardButtons = options?.forwardButtons;
+  const cssRules: string[] = [];
+  let buttonCounter = 0;
+
+  const renderPillRow = (buttons: readonly ForwardButtonSpec[] | undefined, prefixLabel?: string): string => {
+    if (!buttons || buttons.length === 0) return "";
+    const pills: string[] = [];
+    for (const btn of buttons) {
+      const uid = `b${buttonCounter++}`;
+      const width = Math.max(80, Math.min(240, Math.round(btn.width)));
+      const safeUrl = sanitizeCssUrl(btn.badgeUrl);
+      cssRules.push(
+        `.fwd-btn-${uid} { width: ${width}px; }`,
+        `.fwd-cb-${uid}:checked + .fwd-btn-${uid} { background-image: url("${safeUrl}"); background-size: ${width}px 28px; }`,
+      );
+      pills.push(
+        `<input type="checkbox" id="fwd-${uid}" class="fwd-cb fwd-cb-${uid}" />` +
+          `<label for="fwd-${uid}" class="fwd-btn fwd-btn-${uid}">` +
+          `<span class="fwd-idle">${escapeHtml(btn.label)}</span>` +
+          `<span class="fwd-sending">Sending…</span>` +
+          `</label>`,
+      );
+    }
+    const labelHtml = prefixLabel
+      ? `<span style="display: inline-block; font-size: 12px; font-weight: 600; color: #6b7280; margin: 0 8px 6px 0; vertical-align: middle;">${escapeHtml(prefixLabel)}</span>`
+      : "";
+    return `<div style="margin: 0 0 12px 0; line-height: 1;">${labelHtml}${pills.join("")}</div>`;
+  };
+
+  let htmlContent = "";
+  const fullNoteButtons = forwardButtons?.fullNote;
+
+  if (sections && sections.length > 1) {
+    const topBar = renderPillRow(fullNoteButtons, "Send full note:");
+    const topBarHtml = topBar
+      ? `<div style="padding: 0 0 10px 0; margin: 0 0 20px 0; border-bottom: 1px solid #e5e7eb;">${topBar}</div>\n    `
+      : "";
+    const sectionsHtml = sections
+      .map((sec, idx) => {
+        const secButtons = renderPillRow(forwardButtons?.bySection?.[idx]);
+        const paragraphsHtml = renderHtmlParagraphs(sec.text);
+        const divider =
+          idx < sections.length - 1
+            ? `\n      <hr style="border: none; border-top: 1px solid #f3f4f6; margin: 22px 0;" />`
+            : "";
+        return (
+          `<section style="margin: 0 0 24px 0;">\n` +
+          `      <h3 style="font-size: 17px; font-weight: 600; color: #111827; margin: 0 0 8px 0; line-height: 1.35;">${escapeHtml(sec.title)}</h3>\n` +
+          (secButtons ? `      ${secButtons}\n` : "") +
+          `      ${paragraphsHtml}${divider}\n` +
+          `    </section>`
+        );
+      })
+      .join("\n    ");
+    htmlContent = `${topBarHtml}${sectionsHtml}`;
+  } else if (sections && sections.length === 1) {
+    const only = sections[0]!;
+    // Single-topic note: show one row of workspace buttons right at the top (no duplicate full-note bar).
+    const topButtons = renderPillRow(fullNoteButtons ?? forwardButtons?.bySection?.[0]);
+    htmlContent =
+      `<section style="margin: 0 0 28px 0;">\n` +
+      `      <h3 style="font-size: 17px; font-weight: 600; color: #111827; margin: 0 0 8px 0; line-height: 1.35;">${escapeHtml(only.title)}</h3>\n` +
+      (topButtons ? `      ${topButtons}\n` : "") +
+      `      ${renderHtmlParagraphs(only.text)}\n` +
+      `    </section>`;
+  } else {
+    const topBar = renderPillRow(fullNoteButtons, "Send full note:");
+    const topBarHtml = topBar ? `${topBar}\n    ` : "";
+    htmlContent = `${topBarHtml}<div style="margin: 0 0 28px 0;">\n      ${renderHtmlParagraphs(bodyText)}\n    </div>`;
+  }
+
+  const styleBlock =
+    cssRules.length > 0
+      ? `\n  <head>\n    <meta charset="utf-8" />\n    <style>\n` +
+        `      .fwd-cb { display: none; }\n` +
+        `      .fwd-btn { display: inline-block; height: 28px; line-height: 26px; text-align: center; border-radius: 6px; background: #f3f4f6; color: #111827; border: 1px solid #d1d5db; font-size: 12px; font-weight: 500; cursor: pointer; user-select: none; overflow: hidden; vertical-align: middle; margin: 0 6px 6px 0; box-sizing: border-box; }\n` +
+        `      .fwd-btn .fwd-sending { display: none; }\n` +
+        `      .fwd-cb:checked + .fwd-btn { background-color: #fef3c7; color: #92400e; border-color: #f59e0b; pointer-events: none; cursor: default; background-repeat: no-repeat; background-position: center; }\n` +
+        `      .fwd-cb:checked + .fwd-btn .fwd-idle { display: none; }\n` +
+        `      .fwd-cb:checked + .fwd-btn .fwd-sending { display: inline; }\n` +
+        `      ${cssRules.join("\n      ")}\n` +
+        `    </style>\n  </head>`
+      : "";
+
   const html = `<!doctype html>
-<html>
+<html>${styleBlock}
   <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1f2937; max-width: 680px; margin: 0 auto; padding: 20px; line-height: 1.65;">
-    <div style="white-space: pre-wrap; font-size: 16px; margin: 0 0 28px 0;">${escapeHtml(bodyText)}</div>
+    ${htmlContent}
     <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0 18px 0;" />
     <footer style="color: #6b7280; font-size: 13px; line-height: 1.5;">
       <p style="margin: 0 0 14px 0;">

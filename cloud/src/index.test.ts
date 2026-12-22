@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleRequest } from "./app";
 import {
+  badgeWidthForLabel,
+  buildSubjectFromSections,
   buildSubjectFromTranscript,
   parseEmailRecipients,
   parseForwardTargets,
@@ -1671,5 +1673,120 @@ describe("plain-text forwarding, target parsing & HMAC signing", () => {
     expect(commands).toContain("RCPT TO:<inbox@workspace.example>");
     expect(receivedData).toContain("Content-Type: text/plain; charset=utf-8");
     expect(receivedData).not.toContain("text/html");
+  });
+});
+
+describe("sectioned digest email HTML & workspace forward pills", () => {
+  const sampleJob: TranscribeJobParams = {
+    r2Key: "recordings/2026-12-22/plaud_1700000001.ogg",
+    sessionId: "1700000001",
+    deviceSerial: "888000000000000001",
+    recordedAtIso: "2026-12-22T20:00:00Z",
+    sizeBytes: 12345,
+    contentType: "audio/ogg",
+    durationSec: 95,
+  };
+
+  it("derives subject from generated section titles and truncates long multi-topic lists cleanly", () => {
+    expect(
+      buildSubjectFromSections([{ title: "Enclosure Fit Updates", text: "Body" }], "fallback"),
+    ).toBe("Enclosure Fit Updates");
+
+    expect(
+      buildSubjectFromSections(
+        [
+          { title: "Hardware Updates", text: "A" },
+          { title: "Cloudflare Worker Ideas", text: "B" },
+        ],
+        "fallback",
+      ),
+    ).toBe("Hardware Updates · Cloudflare Worker Ideas");
+
+    const truncated = buildSubjectFromSections(
+      [
+        { title: "Very Long First Topic Title About Mechanical Design", text: "A" },
+        { title: "Another Long Second Topic About Firmware Synchronization", text: "B" },
+      ],
+      "fallback",
+      60,
+    );
+    expect(truncated.endsWith("…")).toBe(true);
+    expect(truncated.length).toBeLessThanOrEqual(60);
+  });
+
+  it("renders proper <p> paragraphs, top full-note pills, and per-section :checked CSS pills for multi-topic notes", () => {
+    const rendered = renderTranscriptEmail(
+      sampleJob,
+      {
+        provider: "gemini",
+        model: "gemini-transcribe-1",
+        text: "Para 1.\n\nPara 2.\n\nSecond topic.",
+        sections: [
+          { title: "First Topic", text: "Para 1 line A\nline B.\n\nPara 2." },
+          { title: "Second Topic", text: "Second topic body." },
+        ],
+      },
+      "https://dock.example.com/recordings/test.ogg?exp=999&sig=abc",
+      7,
+      {
+        forwardButtons: {
+          fullNote: [
+            { label: "Work", badgeUrl: "https://dock.example.com/forward-badge.png?section=all&target=work", width: badgeWidthForLabel("Work") },
+            { label: "Personal", badgeUrl: "https://dock.example.com/forward-badge.png?section=all&target=personal", width: badgeWidthForLabel("Personal") },
+          ],
+          bySection: [
+            [
+              { label: "Work", badgeUrl: "https://dock.example.com/forward-badge.png?section=0&target=work", width: badgeWidthForLabel("Work") },
+              { label: "Personal", badgeUrl: "https://dock.example.com/forward-badge.png?section=0&target=personal", width: badgeWidthForLabel("Personal") },
+            ],
+            [
+              { label: "Work", badgeUrl: "https://dock.example.com/forward-badge.png?section=1&target=work", width: badgeWidthForLabel("Work") },
+              { label: "Personal", badgeUrl: "https://dock.example.com/forward-badge.png?section=1&target=personal", width: badgeWidthForLabel("Personal") },
+            ],
+          ],
+        },
+      },
+    );
+
+    expect(rendered.subject).toBe("First Topic · Second Topic");
+    expect(rendered.text).toContain("## First Topic");
+    expect(rendered.text).toContain("## Second Topic");
+    expect(rendered.html).toContain("Send full note:");
+    expect(rendered.html).toContain(">First Topic</h3>");
+    expect(rendered.html).toContain(">Second Topic</h3>");
+    expect(rendered.html).toContain("Para 1 line A<br />line B.</p>");
+    expect(rendered.html).toContain("Para 2.</p>");
+    expect(rendered.html).not.toContain("white-space: pre-wrap");
+    // 2 full-note pills + 2 pills per section x 2 sections = 6 checkboxes
+    expect(rendered.html.match(/type="checkbox"/g)?.length).toBe(6);
+    expect(rendered.html).toContain('background-image: url("https://dock.example.com/forward-badge.png?section=all&target=work")');
+    expect(rendered.html).toContain('background-image: url("https://dock.example.com/forward-badge.png?section=1&target=personal")');
+    expect(rendered.html).toContain("pointer-events: none;");
+  });
+
+  it("renders a single pill row at the top for single-topic notes without duplicating full-note pills", () => {
+    const rendered = renderTranscriptEmail(
+      sampleJob,
+      {
+        provider: "gemini",
+        model: "gemini-transcribe-1",
+        text: "Only one topic here.",
+        sections: [{ title: "Solo Topic", text: "Only one topic here." }],
+      },
+      "https://dock.example.com/recordings/test.ogg?exp=999&sig=abc",
+      7,
+      {
+        forwardButtons: {
+          fullNote: [
+            { label: "Work", badgeUrl: "https://dock.example.com/forward-badge.png?section=all&target=work", width: 96 },
+          ],
+        },
+      },
+    );
+
+    expect(rendered.subject).toBe("Solo Topic");
+    expect(rendered.html).not.toContain("Send full note:");
+    expect(rendered.html).toContain(">Solo Topic</h3>");
+    expect(rendered.html.match(/type="checkbox"/g)?.length).toBe(1);
   });
 });

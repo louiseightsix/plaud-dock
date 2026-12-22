@@ -1,9 +1,15 @@
 //! Testable transcription workflow pipeline (decoupled from `cloudflare:workers` runtime imports).
 
-import { renderTranscriptEmail, sendTranscriptEmail } from "./email";
+import {
+  badgeWidthForLabel,
+  parseForwardTargets,
+  renderTranscriptEmail,
+  sendTranscriptEmail,
+  type ForwardButtonsConfig,
+} from "./email";
 import { inspectOggOpus, inspectOggOpusFromR2, type OggOpusInfo } from "./ogg";
 import { segmentTranscriptWithGemini } from "./sections";
-import { buildSignedRecordingUrl } from "./signing";
+import { buildSignedForwardUrl, buildSignedRecordingUrl } from "./signing";
 import { countWords, resolveSttProvider, transcribeAudio, transcribeAudioInput } from "./transcribe";
 import type {
   Env,
@@ -157,12 +163,42 @@ export async function runTranscriptionPipeline(
       },
       async () => {
         const ttlDays = Math.max(1, Math.round(ttlSeconds / 86400));
+        const forwardTargets = parseForwardTargets(env.FORWARD_TARGETS);
+        let forwardButtons: ForwardButtonsConfig | undefined;
+
+        if (forwardTargets.length > 0 && env.DOWNLOAD_SIGNING_SECRET) {
+          const forwardTtl = Number(env.FORWARD_URL_TTL_SECONDS ?? "2592000") || 2592000;
+          const buildRow = async (sectionKey: string) =>
+            Promise.all(
+              forwardTargets.map(async (target) => {
+                const width = badgeWidthForLabel(target.label);
+                const badgeUrl = await buildSignedForwardUrl({
+                  baseUrl,
+                  transcriptJsonKey: keys.jsonKey,
+                  section: sectionKey,
+                  targetId: target.id,
+                  secret: env.DOWNLOAD_SIGNING_SECRET,
+                  ttlSeconds: forwardTtl,
+                  badgeWidth: width,
+                });
+                return { label: target.label, badgeUrl, width };
+              }),
+            );
+
+          const fullNote = await buildRow("all");
+          const bySection =
+            transcript.sections && transcript.sections.length > 1
+              ? await Promise.all(transcript.sections.map((_, idx) => buildRow(String(idx))))
+              : undefined;
+          forwardButtons = { fullNote, bySection };
+        }
+
         const rendered = renderTranscriptEmail(
           { ...job, durationSec: transcript.durationSec ?? job.durationSec },
           transcript,
           signedUrl,
           ttlDays,
-          { timezone: env.DISPLAY_TIMEZONE },
+          { timezone: env.DISPLAY_TIMEZONE, forwardButtons },
         );
         return sendTranscriptEmail(env, rendered, {
           idempotencyKey: `plaud-dock-${instanceId}`,
