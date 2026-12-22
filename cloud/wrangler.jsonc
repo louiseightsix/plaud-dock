@@ -28,16 +28,21 @@
 		// Optional BCP-47 language hint (leave empty for auto-detect across 93 languages)
 		"STT_LANGUAGE": "",
 		"GEMINI_MODEL": "gemini-transcribe-1",
+		// Topic segmentation model ("gemini-helium" default, or "off" to disable)
+		"GEMINI_SECTION_MODEL": "gemini-helium",
 		// "smart" (clean paragraphs, lists, filler cleanup) | "verbatim"
 		"GEMINI_TRANSCRIBE_MODE": "smart",
 		"WHISPER_MODEL": "@cf/openai/whisper-large-v3-turbo",
 		"NOVA3_MODEL": "@cf/deepgram/nova-3",
 		// Signed link TTL in emails (default: 7 days)
 		"SIGNED_URL_TTL_SECONDS": "604800",
+		// Signed workspace-forward pill TTL in emails (default: 30 days)
+		"FORWARD_URL_TTL_SECONDS": "2592000",
 		// Set to "false" to transcribe & store in R2 without sending emails
 		"EMAIL_ENABLED": "true"
 		// Personal/secret bindings live in gitignored `cloud/.dev.vars` (push via `pnpm secrets:push`):
 		// INGEST_API_TOKEN, DOWNLOAD_SIGNING_SECRET, GEMINI_API_KEY, PUBLIC_BASE_URL, EMAIL_PROVIDER,
-		// EMAIL_FROM, EMAIL_TO, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS (or RESEND_API_KEY), DISPLAY_TIMEZONE
+		// EMAIL_FROM, EMAIL_TO, FORWARD_EMAIL_FROM, FORWARD_TARGETS, SMTP_HOST, SMTP_PORT, SMTP_USER,
+		// SMTP_PASS (or RESEND_API_KEY), DISPLAY_TIMEZONE
 	}
 }

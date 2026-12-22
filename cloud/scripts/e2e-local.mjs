@@ -358,6 +358,34 @@ async function main() {
         return;
       }
 
+      if (req.method === "POST" && req.url === "/v1beta/models/gemini-helium:generateContent") {
+        assert.equal(req.headers["x-goog-api-key"], GEMINI_KEY);
+        const payload = JSON.parse(bodyBuf.toString("utf8"));
+        const inputText = payload?.contents?.[0]?.parts?.[0]?.text ?? "";
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        sections: [
+                          { title: "Local E2E Topic One", text: `${inputText} (part 1)` },
+                          { title: "Local E2E Topic Two", text: "Second topic body for forwarding." },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        );
+        return;
+      }
+
       if (req.method === "DELETE" && req.url?.startsWith("/v1beta/files/")) {
         assert.equal(req.headers["x-goog-api-key"], GEMINI_KEY);
         geminiDeletes.push(req.url);
@@ -438,6 +466,10 @@ async function main() {
     `EMAIL_FROM:Plaud Dock <${SMTP_USER}>`,
     "--var",
     `EMAIL_TO:${SMTP_USER},backup@smtp.example`,
+    "--var",
+    `FORWARD_EMAIL_FROM:alias@smtp.example`,
+    "--var",
+    `FORWARD_TARGETS:Workspace A=wsa@smtp.example,Workspace B=wsb@smtp.example`,
   ];
 
   const wrangler = spawn("pnpm", wranglerArgs, {
@@ -528,6 +560,24 @@ async function main() {
     const decodedHtml = decodeMimePart(msg.raw, "text/html");
     assert.ok(decodedText.includes("Local workerd E2E transcript #1"));
     assert.ok(decodedHtml.includes("Download .ogg"));
+    assert.ok(decodedHtml.includes("Local E2E Topic One"));
+    assert.ok(decodedHtml.includes("Local E2E Topic Two"));
+    assert.ok(decodedHtml.includes("Send full note:"));
+
+    const forwardUrlMatch = decodedHtml.match(
+      new RegExp(`${workerBase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/forward-badge\\.png\\?[^"\\s]+section=1[^"\\s]+target=workspace-b[^"\\s]*`),
+    );
+    assert.ok(forwardUrlMatch, "Signed section forward-badge URL missing from SMTP HTML");
+    const forwardRes = await fetch(forwardUrlMatch[0]);
+    assert.equal(forwardRes.status, 200);
+    assert.equal(forwardRes.headers.get("content-type"), "image/png");
+    assert.equal(smtpMessages.length, 2, "Expected forwarded plain-text email over TCP SMTP");
+    const fwdMsg = smtpMessages[1];
+    assert.equal(fwdMsg.mailFrom, "<alias@smtp.example>");
+    assert.deepEqual(fwdMsg.rcptTo, ["<wsb@smtp.example>"]);
+    assert.ok(fwdMsg.raw.includes("Content-Type: text/plain; charset=utf-8"));
+    assert.ok(!fwdMsg.raw.includes("text/html"));
+    assert.ok(fwdMsg.raw.includes("Subject: Local E2E Topic Two\r\n"));
 
     const signedUrlMatch = decodedText.match(
       new RegExp(`${workerBase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/recordings/\\S+`),
@@ -602,7 +652,7 @@ async function main() {
     assert.equal(geminiUploads.length, 2);
     assert.equal(geminiInteractions.length, 2);
     assert.equal(geminiDeletes.length, 2);
-    assert.equal(smtpMessages.length, 2);
+    assert.equal(smtpMessages.length, 3);
 
     console.log("[e2e] ALL LOCAL WORKERD + R2 + WORKFLOWS + CLOUDFLARE:SOCKETS SMTP E2E CHECKS PASSED!");
   } catch (err) {

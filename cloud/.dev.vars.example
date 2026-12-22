@@ -34,10 +34,16 @@ GEMINI_API_KEY=replace-with-gemini-api-key
 # PARAKEET_API_KEY=replace-if-using-parakeet
 # PARAKEET_MODEL=nvidia/parakeet-tdt-0.6b-v2
 
+# Optional one-click in-email workspace forwarding (plain-text send via same SMTP credentials)
+# FORWARD_EMAIL_FROM=you@workspace-domain.example
+# FORWARD_TARGETS=Workspace A=ws-a@example.com, Workspace B=ws-b@example.com
+# FORWARD_URL_TTL_SECONDS=2592000
+
 # Optional overrides:
 # DISPLAY_TIMEZONE=UTC
 # STT_PROVIDER=gemini
 # GEMINI_MODEL=gemini-transcribe-1
+# GEMINI_SECTION_MODEL=gemini-helium
 # GEMINI_TRANSCRIBE_MODE=smart
 # GEMINI_CUSTOM_VOCABULARY=Plaud,Cloudflare
 # STT_LANGUAGE=en-US

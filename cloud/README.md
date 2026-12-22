@@ -16,14 +16,16 @@ Serverless ingest, private audio storage, async transcription, and email deliver
      - `workers-ai-whisper` — `@cf/openai/whisper-large-v3-turbo` (`vad_filter: true`, ~24 MB limit)
      - `workers-ai-nova3` — `@cf/deepgram/nova-3` on Workers AI (`smart_format`, `paragraphs`, `mip_opt_out: true`)
      - `parakeet` — external OpenAI-compatible `/v1/audio/transcriptions` endpoint (`PARAKEET_API_URL` + `PARAKEET_API_KEY`)
-     Saves `.txt` and `.json` transcripts back into R2 (`transcripts/...`).
+     Saves `.txt` and `.json` transcripts back into R2 (`transcripts/...`). When `GEMINI_API_KEY` is configured, also runs a `gemini-helium` (`GEMINI_SECTION_MODEL`) topic-segmentation pass that splits the transcript on semantic topic changes, adds readable paragraph breaks, generates concise section titles, and stores `sections` inside the `.json` object.
    - **Step 2 (`sign-audio-link`):** Signs a time-limited HMAC-SHA256 URL for `GET /recordings/<r2Key>?exp=...&sig=...`.
-   - **Step 3 (`send-email`):** Emails the formatted HTML + plain-text transcript (with local `DISPLAY_TIMEZONE`, Listen + Download links) via `EMAIL_PROVIDER`:
+   - **Step 3 (`send-email`):** Emails the formatted HTML + plain-text digest (using generated section titles as the subject, proper `<p>` paragraphs, local `DISPLAY_TIMEZONE`, Listen + Download links, and optional in-email CSS `:checked` workspace-forward pills when `FORWARD_TARGETS` is set) via `EMAIL_PROVIDER`:
      - `smtp` *(auto-selected when `SMTP_HOST` is set)* — direct implicit-TLS (`465`) or STARTTLS (`587`) SMTP over `cloudflare:sockets` (port `25` is blocked by Cloudflare).
      - `resend` — Resend HTTP API using `Idempotency-Key` so workflow retries never send duplicate emails.
 4. **`GET` / `HEAD /recordings/<r2Key>?exp=...&sig=...`** *(HMAC-signed private link)*
    - Verifies the HMAC signature and expiration, then streams the private R2 recording with HTTP `Range` support (`206 Partial Content`, suffix ranges, `416 Range Not Satisfiable`) for in-browser playback. Pass `&download=1` to force `Content-Disposition: attachment`.
-5. **Ops / Debugging Endpoints** *(Bearer auth: `INGEST_API_TOKEN`)*
+5. **`GET /forward-badge.png?key=...&section=<idx|all>&target=<id>&exp=...&sig=...`** *(HMAC-signed stateless forward action)*
+   - Triggered lazily on click by the in-email CSS `:checked` workspace pill buttons (no browser tab opened, no server-side state beyond the existing R2 transcript JSON). Verifies the domain-separated HMAC signature, sends a plain-text-only email containing just the chosen section (or full note) from `FORWARD_EMAIL_FROM` to the matching `FORWARD_TARGETS` address over the same SMTP credentials, and returns a dynamic `image/png` status badge (`+ SENT` / `! FAILED` / `! EXPIRED`).
+6. **Ops / Debugging Endpoints** *(Bearer auth: `INGEST_API_TOKEN`)*
    - `GET /recordings?limit=50&prefix=2026-12` — list recordings stored in private R2.
    - `GET /status/<sessionId>?sign=1` — inspect Workflow status (`queued`/`running`/`complete`/`errored`), R2 metadata, saved transcript JSON, and an optional fresh signed audio link.
    - `POST /reprocess/<sessionId>` — re-enqueue transcription for an existing R2 recording without re-uploading from the dock.
