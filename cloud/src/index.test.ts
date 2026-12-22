@@ -9,6 +9,7 @@ import {
 } from "./email";
 import { inspectOggOpus, inspectOggOpusFromR2 } from "./ogg";
 import { runTranscriptionPipeline, type StepRunner } from "./pipeline";
+import { resolveSectionModel, segmentTranscriptWithGemini } from "./sections";
 import { buildSignedRecordingUrl, verifyBearerToken, verifySignedRecordingRequest } from "./signing";
 import {
   buildMimeMessage,
@@ -1416,5 +1417,106 @@ describe("end-to-end transcription workflow pipeline (Ogg Opus fixture)", () => 
     const downloadRes = await handleRequest(new Request(urlMatch![0]), env);
     expect(downloadRes.status).toBe(200);
     expect(new Uint8Array(await downloadRes.arrayBuffer())).toEqual(sampleOgg);
+  });
+});
+
+describe("Gemini Helium topic segmentation", () => {
+  it("defaults to gemini-helium and supports disabling via GEMINI_SECTION_MODEL=off", () => {
+    const { env } = createMockEnv();
+    expect(resolveSectionModel(env)).toBe("gemini-helium");
+    expect(resolveSectionModel({ ...env, GEMINI_SECTION_MODEL: "off" })).toBeNull();
+    expect(resolveSectionModel({ ...env, GEMINI_SECTION_MODEL: "custom-model" })).toBe("custom-model");
+  });
+
+  it("splits multi-topic transcripts via gemini-helium structured JSON output", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      sections: [
+                        {
+                          title: "Enclosure Tolerance Tweaks.",
+                          text: "First paragraph on shell clearance.\n\nSecond paragraph on screw bosses.",
+                        },
+                        {
+                          title: "Cloudflare Worker Roadmap",
+                          text: "Switch sectioning to Gemini Helium for cleaner topic splits.",
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const { env } = createMockEnv({
+      GEMINI_API_KEY: "test-gemini-key",
+      GEMINI_API_BASE_URL: "https://gemini.example.test",
+    });
+
+    const res = await segmentTranscriptWithGemini(
+      env,
+      "First paragraph on shell clearance. Second paragraph on screw bosses. Switch sectioning to Gemini Helium.",
+      { retryDelayMs: 0 },
+    );
+
+    expect(res).toEqual({
+      model: "gemini-helium",
+      sections: [
+        {
+          title: "Enclosure Tolerance Tweaks",
+          text: "First paragraph on shell clearance.\n\nSecond paragraph on screw bosses.",
+        },
+        {
+          title: "Cloudflare Worker Roadmap",
+          text: "Switch sectioning to Gemini Helium for cleaner topic splits.",
+        },
+      ],
+    });
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "https://gemini.example.test/v1beta/models/gemini-helium:generateContent",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ "x-goog-api-key": "test-gemini-key" }),
+      }),
+    );
+  });
+
+  it("retries once and falls back gracefully to null on persistent API failure", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("upstream unavailable", { status: 503 }));
+
+    const { env } = createMockEnv({
+      GEMINI_API_KEY: "test-gemini-key",
+      GEMINI_API_BASE_URL: "https://gemini.example.test",
+    });
+
+    const res = await segmentTranscriptWithGemini(env, "Short single-topic voice note.", {
+      retryDelayMs: 0,
+    });
+    expect(res).toBeNull();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(warnSpy).toHaveBeenCalled();
+  });
+
+  it("skips segmentation cleanly when GEMINI_API_KEY is absent", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const { env } = createMockEnv({ GEMINI_API_KEY: undefined });
+    const res = await segmentTranscriptWithGemini(env, "Some transcript text.", { retryDelayMs: 0 });
+    expect(res).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

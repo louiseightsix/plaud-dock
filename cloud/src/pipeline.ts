@@ -2,6 +2,7 @@
 
 import { renderTranscriptEmail, sendTranscriptEmail } from "./email";
 import { inspectOggOpus, inspectOggOpusFromR2, type OggOpusInfo } from "./ogg";
+import { segmentTranscriptWithGemini } from "./sections";
 import { buildSignedRecordingUrl } from "./signing";
 import { countWords, resolveSttProvider, transcribeAudio, transcribeAudioInput } from "./transcribe";
 import type {
@@ -89,10 +90,12 @@ export async function runTranscriptionPipeline(
       }
 
       const resolvedDuration = result.durationSec ?? job.durationSec ?? oggInfo.durationSec;
+      const segmented = await segmentTranscriptWithGemini(env, result.text);
       const enriched: TranscriptionResult = {
         ...result,
         durationSec: resolvedDuration,
         wordCount: result.wordCount ?? countWords(result.text),
+        ...(segmented ? { sections: segmented.sections, sectionModel: segmented.model } : {}),
       };
 
       const completedAtIso = new Date().toISOString();

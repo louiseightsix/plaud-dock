@@ -17,6 +17,11 @@ export interface TranscriptionSegment {
   text: string;
 }
 
+export interface TranscriptSection {
+  title: string;
+  text: string;
+}
+
 export interface TranscriptionResult {
   provider: SttProvider;
   model: string;
@@ -25,6 +30,8 @@ export interface TranscriptionResult {
   durationSec?: number;
   wordCount?: number;
   segments?: TranscriptionSegment[];
+  sections?: TranscriptSection[];
+  sectionModel?: string;
 }
 
 export interface WorkflowRunSummary {
@@ -63,6 +70,7 @@ export interface Env {
   STT_PROVIDER?: string;
   STT_LANGUAGE?: string;
   GEMINI_MODEL?: string;
+  GEMINI_SECTION_MODEL?: string;
   GEMINI_TRANSCRIBE_MODE?: string;
   GEMINI_DIARIZATION?: string;
   GEMINI_CUSTOM_VOCABULARY?: string;
@@ -70,12 +78,15 @@ export interface Env {
   WHISPER_MODEL?: string;
   NOVA3_MODEL?: string;
   SIGNED_URL_TTL_SECONDS?: string;
+  FORWARD_URL_TTL_SECONDS?: string;
   PUBLIC_BASE_URL?: string;
   DISPLAY_TIMEZONE?: string;
   EMAIL_PROVIDER?: string;
   EMAIL_FROM?: string;
   EMAIL_TO?: string;
   EMAIL_ENABLED?: string;
+  FORWARD_EMAIL_FROM?: string;
+  FORWARD_TARGETS?: string;
   RESEND_API_BASE_URL?: string;
 
   // Secrets (`wrangler secret put` / `.dev.vars` / `pnpm secrets:push`)
