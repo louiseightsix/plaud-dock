@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleRequest } from "./app";
+import { renderBadgePng } from "./badge";
 import {
   badgeWidthForLabel,
   buildSubjectFromSections,
@@ -1788,5 +1789,196 @@ describe("sectioned digest email HTML & workspace forward pills", () => {
     expect(rendered.html).not.toContain("Send full note:");
     expect(rendered.html).toContain(">Solo Topic</h3>");
     expect(rendered.html.match(/type="checkbox"/g)?.length).toBe(1);
+  });
+});
+
+describe("stateless GET /forward-badge.png endpoint & PNG badges", () => {
+  it("renders valid PNG headers with requested width and height", () => {
+    const png = renderBadgePng("+ SENT", {
+      width: 112,
+      height: 28,
+      bgRgb: [220, 252, 231],
+      fgRgb: [22, 101, 52],
+    });
+    // PNG magic bytes: 89 50 4E 47 0D 0A 1A 0A
+    expect(Array.from(png.subarray(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    const dv = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    expect(dv.getUint32(16)).toBe(112); // IHDR width
+    expect(dv.getUint32(20)).toBe(28); // IHDR height
+  });
+
+  it("forwards a single section and full note as plain-text-only SMTP from FORWARD_EMAIL_FROM", async () => {
+    const smtpSent: Array<{ mailFrom: string; rcptTo: string; data: string }> = [];
+    const dialer: SmtpDialer = () => {
+      let mailFrom = "";
+      let rcptTo = "";
+      const { socket } = createScriptedSmtpSocket((line, send) => {
+        if (line.startsWith("__DATA__:")) {
+          smtpSent.push({ mailFrom, rcptTo, data: line.slice("__DATA__:".length) });
+          send("250 2.0.0 Ok\r\n");
+          return;
+        }
+        if (line.startsWith("EHLO ")) send("250-smtp.example.com\r\n250 AUTH PLAIN\r\n");
+        else if (line.startsWith("AUTH PLAIN ")) send("235 Ok\r\n");
+        else if (line.startsWith("MAIL FROM:")) {
+          mailFrom = line;
+          send("250 Ok\r\n");
+        } else if (line.startsWith("RCPT TO:")) {
+          rcptTo = line;
+          send("250 Ok\r\n");
+        } else if (line === "DATA") send("354 Go ahead\r\n");
+        else if (line === "QUIT") send("221 Bye\r\n");
+      }, "220 smtp.example.com ESMTP ready\r\n");
+      return socket;
+    };
+
+    const { env, store } = createMockEnv({
+      EMAIL_PROVIDER: "smtp",
+      SMTP_HOST: "smtp.example.com",
+      SMTP_PORT: "465",
+      SMTP_USER: "dock@example.com",
+      SMTP_PASS: "app-pass",
+      EMAIL_FROM: "Plaud Dock <dock@example.com>",
+      FORWARD_EMAIL_FROM: "louis@workspace.example",
+      FORWARD_TARGETS: "Alpha=alpha@workspace.example, Beta=beta@workspace.example",
+    });
+
+    const jsonKey = "transcripts/2026-12-22/plaud_1700000099.json";
+    store.set(jsonKey, {
+      body: new TextEncoder().encode(
+        JSON.stringify({
+          transcript: {
+            provider: "gemini",
+            model: "gemini-transcribe-1",
+            text: "Topic one body.\n\nTopic two body.",
+            sections: [
+              { title: "Topic One", text: "Topic one body." },
+              { title: "Topic Two", text: "Topic two body.\n\nSecond paragraph." },
+            ],
+          },
+        }),
+      ),
+      contentType: "application/json",
+      customMetadata: {},
+      uploaded: new Date(),
+    });
+
+    const secUrl = await buildSignedForwardUrl({
+      baseUrl: "https://dock.example.com",
+      transcriptJsonKey: jsonKey,
+      section: "1",
+      targetId: "beta",
+      secret: env.DOWNLOAD_SIGNING_SECRET,
+      ttlSeconds: 3600,
+      badgeWidth: 100,
+    });
+
+    // HEAD must never trigger forwarding
+    const headRes = await handleRequest(new Request(secUrl, { method: "HEAD" }), env, { smtpDialer: dialer });
+    expect(headRes.status).toBe(404);
+    expect(smtpSent).toHaveLength(0);
+
+    // GET forwards section 1 cleanly
+    const secRes = await handleRequest(new Request(secUrl), env, { smtpDialer: dialer });
+    expect(secRes.status).toBe(200);
+    expect(secRes.headers.get("Content-Type")).toBe("image/png");
+    expect(secRes.headers.get("Cache-Control")).toContain("no-store");
+    const pngBytes = new Uint8Array(await secRes.arrayBuffer());
+    expect(Array.from(pngBytes.subarray(0, 4))).toEqual([137, 80, 78, 71]);
+
+    expect(smtpSent).toHaveLength(1);
+    expect(smtpSent[0]!.mailFrom).toBe("MAIL FROM:<louis@workspace.example>");
+    expect(smtpSent[0]!.rcptTo).toBe("RCPT TO:<beta@workspace.example>");
+    expect(smtpSent[0]!.data).toContain("Subject: Topic Two\r\n");
+    expect(smtpSent[0]!.data).toContain("Content-Type: text/plain; charset=utf-8");
+    expect(smtpSent[0]!.data).not.toContain("text/html");
+    const bodyB64 = smtpSent[0]!.data.split("\r\n\r\n")[1]!.replace(/\s+/g, "");
+    expect(atob(bodyB64)).toBe("Topic two body.\n\nSecond paragraph.");
+
+    // GET section=all forwards full note
+    const allUrl = await buildSignedForwardUrl({
+      baseUrl: "https://dock.example.com",
+      transcriptJsonKey: jsonKey,
+      section: "all",
+      targetId: "alpha",
+      secret: env.DOWNLOAD_SIGNING_SECRET,
+      ttlSeconds: 3600,
+    });
+    const allRes = await handleRequest(new Request(allUrl), env, { smtpDialer: dialer });
+    expect(allRes.status).toBe(200);
+    expect(smtpSent).toHaveLength(2);
+    expect(smtpSent[1]!.rcptTo).toBe("RCPT TO:<alpha@workspace.example>");
+    const allB64 = smtpSent[1]!.data.split("\r\n\r\n")[1]!.replace(/\s+/g, "");
+    expect(atob(allB64)).toBe("Topic One\n\nTopic one body.\n\n---\n\nTopic Two\n\nTopic two body.\n\nSecond paragraph.");
+  });
+
+  it("rejects invalid signatures with 403 and returns PNG error badges for expired links or SMTP failures", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { env, store } = createMockEnv({
+      EMAIL_PROVIDER: "smtp",
+      SMTP_HOST: "smtp.example.com",
+      SMTP_PORT: "465",
+      SMTP_USER: "dock@example.com",
+      SMTP_PASS: "app-pass",
+      FORWARD_EMAIL_FROM: "louis@workspace.example",
+      FORWARD_TARGETS: "Alpha=alpha@workspace.example",
+    });
+
+    const jsonKey = "transcripts/2026-12-22/plaud_1700000100.json";
+    store.set(jsonKey, {
+      body: new TextEncoder().encode(
+        JSON.stringify({
+          transcript: {
+            provider: "gemini",
+            model: "gemini-transcribe-1",
+            text: "Body text.",
+            sections: [{ title: "Only Topic", text: "Body text." }],
+          },
+        }),
+      ),
+      contentType: "application/json",
+      customMetadata: {},
+      uploaded: new Date(),
+    });
+
+    // 1. Invalid signature -> 403 JSON
+    const badRes = await handleRequest(
+      new Request(
+        `https://dock.example.com/forward-badge.png?key=${encodeURIComponent(jsonKey)}&section=0&target=alpha&exp=9999999999&sig=${"a".repeat(64)}`,
+      ),
+      env,
+    );
+    expect(badRes.status).toBe(403);
+
+    // 2. Expired link (valid signature, old exp) -> 200 PNG error badge
+    const expiredUrl = await buildSignedForwardUrl({
+      baseUrl: "https://dock.example.com",
+      transcriptJsonKey: jsonKey,
+      section: "0",
+      targetId: "alpha",
+      secret: env.DOWNLOAD_SIGNING_SECRET,
+      ttlSeconds: 60,
+      nowUnixSec: 1_000_000_000,
+    });
+    const expRes = await handleRequest(new Request(expiredUrl), env);
+    expect(expRes.status).toBe(200);
+    expect(expRes.headers.get("Content-Type")).toBe("image/png");
+
+    // 3. SMTP failure -> 200 PNG error badge (no unhandled throw)
+    const validUrl = await buildSignedForwardUrl({
+      baseUrl: "https://dock.example.com",
+      transcriptJsonKey: jsonKey,
+      section: "0",
+      targetId: "alpha",
+      secret: env.DOWNLOAD_SIGNING_SECRET,
+      ttlSeconds: 3600,
+    });
+    const failingDialer: SmtpDialer = () => {
+      throw new Error("simulated smtp outage");
+    };
+    const failRes = await handleRequest(new Request(validUrl), env, { smtpDialer: failingDialer });
+    expect(failRes.status).toBe(200);
+    expect(failRes.headers.get("Content-Type")).toBe("image/png");
+    expect(errSpy).toHaveBeenCalled();
   });
 });

@@ -1,10 +1,22 @@
 //! Core HTTP router (separated from `cloudflare:workers` WorkflowEntrypoint for easy unit testing).
 
-import { resolveEmailProvider } from "./email";
+import { renderBadgePng } from "./badge";
+import {
+  buildSubjectFromSections,
+  parseForwardTargets,
+  resolveEmailProvider,
+  sendPlainTextEmail,
+} from "./email";
 import { transcriptKeysForRecording } from "./pipeline";
-import { buildSignedRecordingUrl, verifyBearerToken, verifySignedRecordingRequest } from "./signing";
+import {
+  buildSignedRecordingUrl,
+  verifyBearerToken,
+  verifySignedForwardRequest,
+  verifySignedRecordingRequest,
+} from "./signing";
+import type { SmtpDialer } from "./smtp";
 import { resolveSttProvider } from "./transcribe";
-import type { Env, TranscribeJobParams } from "./types";
+import type { Env, TranscribeJobParams, TranscriptionResult } from "./types";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -140,7 +152,11 @@ async function findRecordingBySessionId(
   return null;
 }
 
-export async function handleRequest(request: Request, env: Env): Promise<Response> {
+export async function handleRequest(
+  request: Request,
+  env: Env,
+  options?: { smtpDialer?: SmtpDialer },
+): Promise<Response> {
   const url = new URL(request.url);
 
   if (request.method === "GET" && url.pathname === "/health") {
@@ -151,6 +167,10 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
       emailProvider: resolveEmailProvider(env),
       emailEnabled: (env.EMAIL_ENABLED ?? "true").trim().toLowerCase() !== "false",
     });
+  }
+
+  if (request.method === "GET" && url.pathname === "/forward-badge.png") {
+    return handleForwardBadge(url, env, options?.smtpDialer);
   }
 
   if (request.method === "POST" && url.pathname === "/upload") {
@@ -548,4 +568,136 @@ async function handlePrivateDownload(request: Request, url: URL, env: Env): Prom
 
   headers.set("Content-Length", String(object.size));
   return new Response(object.body, { status: 200, headers });
+}
+
+function badgePngResponse(
+  label: string,
+  tone: "ok" | "error",
+  width: number,
+): Response {
+  const png = renderBadgePng(label, {
+    width,
+    height: 28,
+    bgRgb: tone === "ok" ? [220, 252, 231] : [254, 226, 226],
+    fgRgb: tone === "ok" ? [22, 101, 52] : [153, 27, 27],
+    borderRgb: tone === "ok" ? [134, 239, 172] : [252, 165, 165],
+  });
+
+  return new Response(png, {
+    status: 200,
+    headers: {
+      "Content-Type": "image/png",
+      "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+      Pragma: "no-cache",
+    },
+  });
+}
+
+function isSafeTranscriptJsonKey(rawKey: string): boolean {
+  if (!rawKey.startsWith("transcripts/") || !rawKey.endsWith(".json")) return false;
+  const parts = rawKey.split("/");
+  return parts.every((seg) => seg.length > 0 && seg !== "." && seg !== ".." && !seg.includes("\\"));
+}
+
+async function handleForwardBadge(
+  url: URL,
+  env: Env,
+  smtpDialer?: SmtpDialer,
+): Promise<Response> {
+  const keyParam = url.searchParams.get("key");
+  const sectionParam = url.searchParams.get("section");
+  const targetParam = url.searchParams.get("target");
+  const expParam = url.searchParams.get("exp");
+  const sigParam = url.searchParams.get("sig");
+
+  const rawWidth = Number(url.searchParams.get("w") ?? "120");
+  const width = Number.isFinite(rawWidth) ? Math.max(80, Math.min(240, Math.round(rawWidth))) : 120;
+
+  if (!env.DOWNLOAD_SIGNING_SECRET) {
+    return jsonResponse({ error: "signing_not_configured" }, 500);
+  }
+
+  const verification = await verifySignedForwardRequest(
+    keyParam,
+    sectionParam,
+    targetParam,
+    expParam,
+    sigParam,
+    env.DOWNLOAD_SIGNING_SECRET,
+  );
+  if (!verification.valid) {
+    if (verification.reason === "link expired") {
+      return badgePngResponse("! EXPIRED", "error", width);
+    }
+    return jsonResponse({ error: "forbidden", reason: verification.reason }, 403);
+  }
+
+  if (!keyParam || !isSafeTranscriptJsonKey(keyParam)) {
+    return jsonResponse({ error: "invalid_key" }, 400);
+  }
+
+  const targets = parseForwardTargets(env.FORWARD_TARGETS);
+  const target = targets.find((t) => t.id === targetParam);
+  if (!target) {
+    return badgePngResponse("! NO TARGET", "error", width);
+  }
+
+  const obj = await env.RECORDINGS.get(keyParam);
+  if (!obj) {
+    return badgePngResponse("! NOT FOUND", "error", width);
+  }
+
+  let saved: { transcript?: TranscriptionResult };
+  try {
+    saved = (await obj.json()) as { transcript?: TranscriptionResult };
+  } catch {
+    return badgePngResponse("! BAD DATA", "error", width);
+  }
+
+  const transcript = saved.transcript;
+  if (!transcript || typeof transcript.text !== "string") {
+    return badgePngResponse("! BAD DATA", "error", width);
+  }
+
+  const sections = transcript.sections && transcript.sections.length > 0 ? transcript.sections : undefined;
+  let subject: string;
+  let plainBody: string;
+
+  if (sectionParam === "all") {
+    subject = buildSubjectFromSections(sections, transcript.text);
+    plainBody = sections
+      ? sections.length === 1
+        ? sections[0]!.text
+        : sections.map((s) => `${s.title}\n\n${s.text}`).join("\n\n---\n\n")
+      : transcript.text;
+  } else {
+    const idx = Number(sectionParam);
+    if (!Number.isInteger(idx) || idx < 0 || !sections || idx >= sections.length) {
+      return badgePngResponse("! BAD PART", "error", width);
+    }
+    const chosen = sections[idx]!;
+    subject = chosen.title;
+    plainBody = chosen.text;
+  }
+
+  try {
+    await sendPlainTextEmail(
+      env,
+      {
+        from: env.FORWARD_EMAIL_FROM?.trim() || env.EMAIL_FROM?.trim(),
+        to: [target.email],
+        subject,
+        text: plainBody,
+      },
+      { smtpDialer },
+    );
+  } catch (err) {
+    console.error(
+      "Forward badge email send failed:",
+      err instanceof Error ? err.message : String(err),
+    );
+    return badgePngResponse("! FAILED", "error", width);
+  }
+
+  return badgePngResponse("+ SENT", "ok", width);
 }
