@@ -152,10 +152,15 @@ async function findRecordingBySessionId(
   return null;
 }
 
+export interface HandleRequestOptions {
+  smtpDialer?: SmtpDialer;
+  ctx?: Pick<ExecutionContext, "waitUntil">;
+}
+
 export async function handleRequest(
   request: Request,
   env: Env,
-  options?: { smtpDialer?: SmtpDialer },
+  options?: HandleRequestOptions,
 ): Promise<Response> {
   const url = new URL(request.url);
 
@@ -170,7 +175,7 @@ export async function handleRequest(
   }
 
   if (request.method === "GET" && url.pathname === "/forward-badge.png") {
-    return handleForwardBadge(url, env, options?.smtpDialer);
+    return handleForwardBadge(url, env, options);
   }
 
   if (request.method === "POST" && url.pathname === "/upload") {
@@ -602,7 +607,7 @@ function isSafeTranscriptJsonKey(rawKey: string): boolean {
 async function handleForwardBadge(
   url: URL,
   env: Env,
-  smtpDialer?: SmtpDialer,
+  options?: HandleRequestOptions,
 ): Promise<Response> {
   const keyParam = url.searchParams.get("key");
   const sectionParam = url.searchParams.get("section");
@@ -680,17 +685,35 @@ async function handleForwardBadge(
     plainBody = chosen.text;
   }
 
+  const from = env.FORWARD_EMAIL_FROM?.trim() || env.EMAIL_FROM?.trim();
+  if (!from) {
+    return badgePngResponse("! FAILED", "error", width);
+  }
+
+  const emailPayload = {
+    from,
+    to: [target.email],
+    subject,
+    text: plainBody,
+  };
+
+  if (options?.ctx) {
+    // Return the PNG badge immediately once verified + loaded from R2 so the UI flips to
+    // "+ SENT" as soon as the click reaches the Worker, while waitUntil finishes SMTP safely.
+    const bgSend = sendPlainTextEmail(env, emailPayload, {
+      smtpDialer: options.smtpDialer,
+    }).catch((err) => {
+      console.error(
+        "Async forward badge email send failed:",
+        err instanceof Error ? err.message : String(err),
+      );
+    });
+    options.ctx.waitUntil(bgSend);
+    return badgePngResponse("+ SENT", "ok", width);
+  }
+
   try {
-    await sendPlainTextEmail(
-      env,
-      {
-        from: env.FORWARD_EMAIL_FROM?.trim() || env.EMAIL_FROM?.trim(),
-        to: [target.email],
-        subject,
-        text: plainBody,
-      },
-      { smtpDialer },
-    );
+    await sendPlainTextEmail(env, emailPayload, { smtpDialer: options?.smtpDialer });
   } catch (err) {
     console.error(
       "Forward badge email send failed:",

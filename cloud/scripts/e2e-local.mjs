@@ -571,6 +571,10 @@ async function main() {
     const forwardRes = await fetch(forwardUrlMatch[0]);
     assert.equal(forwardRes.status, 200);
     assert.equal(forwardRes.headers.get("content-type"), "image/png");
+    // Forward badge returns immediately and finishes SMTP asynchronously via ctx.waitUntil
+    for (let i = 0; i < 40 && smtpMessages.length < 2; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
     assert.equal(smtpMessages.length, 2, "Expected forwarded plain-text email over TCP SMTP");
     const fwdMsg = smtpMessages[1];
     assert.equal(fwdMsg.mailFrom, "<alias@smtp.example>");

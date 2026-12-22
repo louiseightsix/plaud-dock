@@ -1982,4 +1982,86 @@ describe("stateless GET /forward-badge.png endpoint & PNG badges", () => {
     expect(failRes.headers.get("Content-Type")).toBe("image/png");
     expect(errSpy).toHaveBeenCalled();
   });
+
+  it("returns the PNG badge immediately and finishes SMTP asynchronously via ctx.waitUntil", async () => {
+    let releaseSmtp!: () => void;
+    const smtpGate = new Promise<void>((resolve) => {
+      releaseSmtp = resolve;
+    });
+    let smtpCompleted = false;
+
+    const delayedDialer: SmtpDialer = async () => {
+      await smtpGate;
+      const { socket } = createScriptedSmtpSocket((line, send) => {
+        if (line.startsWith("__DATA__:")) {
+          smtpCompleted = true;
+          send("250 2.0.0 Ok\r\n");
+          return;
+        }
+        if (line.startsWith("EHLO ")) send("250-smtp.example.com\r\n250 AUTH PLAIN\r\n");
+        else if (line.startsWith("AUTH PLAIN ")) send("235 Ok\r\n");
+        else if (line.startsWith("MAIL FROM:") || line.startsWith("RCPT TO:")) send("250 Ok\r\n");
+        else if (line === "DATA") send("354 Go ahead\r\n");
+        else if (line === "QUIT") send("221 Bye\r\n");
+      }, "220 smtp.example.com ESMTP ready\r\n");
+      return socket;
+    };
+
+    const { env, store } = createMockEnv({
+      EMAIL_PROVIDER: "smtp",
+      SMTP_HOST: "smtp.example.com",
+      SMTP_PORT: "465",
+      SMTP_USER: "dock@example.com",
+      SMTP_PASS: "app-pass",
+      FORWARD_EMAIL_FROM: "louis@workspace.example",
+      FORWARD_TARGETS: "Alpha=alpha@workspace.example",
+    });
+
+    const jsonKey = "transcripts/2026-12-22/plaud_1700000101.json";
+    store.set(jsonKey, {
+      body: new TextEncoder().encode(
+        JSON.stringify({
+          transcript: {
+            provider: "gemini",
+            model: "gemini-transcribe-1",
+            text: "Async forward test.",
+            sections: [{ title: "Async Topic", text: "Async forward test." }],
+          },
+        }),
+      ),
+      contentType: "application/json",
+      customMetadata: {},
+      uploaded: new Date(),
+    });
+
+    const url = await buildSignedForwardUrl({
+      baseUrl: "https://dock.example.com",
+      transcriptJsonKey: jsonKey,
+      section: "0",
+      targetId: "alpha",
+      secret: env.DOWNLOAD_SIGNING_SECRET,
+      ttlSeconds: 3600,
+    });
+
+    const waitUntilPromises: Promise<unknown>[] = [];
+    const res = await handleRequest(new Request(url), env, {
+      smtpDialer: delayedDialer,
+      ctx: {
+        waitUntil(p) {
+          waitUntilPromises.push(p);
+        },
+      },
+    });
+
+    // Badge returned immediately BEFORE SMTP finished
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("image/png");
+    expect(smtpCompleted).toBe(false);
+    expect(waitUntilPromises).toHaveLength(1);
+
+    // Release SMTP and verify waitUntil promise completes delivery cleanly
+    releaseSmtp();
+    await Promise.all(waitUntilPromises);
+    expect(smtpCompleted).toBe(true);
+  });
 });
