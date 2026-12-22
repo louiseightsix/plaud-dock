@@ -10,6 +10,19 @@ export interface RenderedEmail {
   html: string;
 }
 
+export interface ForwardTarget {
+  id: string;
+  label: string;
+  email: string;
+}
+
+export interface PlainTextEmail {
+  from?: string;
+  to: string[];
+  subject: string;
+  text: string;
+}
+
 export interface RenderEmailOptions {
   timezone?: string;
 }
@@ -164,6 +177,46 @@ export function parseEmailRecipients(raw?: string): string[] {
     .filter((addr) => addr.length > 0);
 }
 
+function slugifyTargetId(label: string, fallbackIndex: number): string {
+  const slug = label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+  return slug || `target-${fallbackIndex + 1}`;
+}
+
+/**
+ * Parse `FORWARD_TARGETS` formatted as comma-separated `Label=email@domain` pairs
+ * (e.g. `Work=work@example.com, Personal=me@example.com`).
+ */
+export function parseForwardTargets(raw?: string): ForwardTarget[] {
+  if (!raw) return [];
+  const targets: ForwardTarget[] = [];
+  const seenIds = new Set<string>();
+
+  for (const entry of raw.split(",")) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq <= 0) continue;
+    const label = trimmed.slice(0, eq).trim();
+    const email = trimmed.slice(eq + 1).trim();
+    if (!label || !email || !email.includes("@")) continue;
+
+    const baseId = slugifyTargetId(label, targets.length);
+    let id = baseId;
+    let suffix = 2;
+    while (seenIds.has(id)) {
+      id = `${baseId}-${suffix++}`;
+    }
+    seenIds.add(id);
+    targets.push({ id, label, email });
+  }
+
+  return targets;
+}
+
 export function resolveEmailProvider(env: Env): EmailProvider {
   const raw = env.EMAIL_PROVIDER?.trim().toLowerCase();
   if (raw === "smtp") return "smtp";
@@ -238,6 +291,74 @@ export async function sendTranscriptEmail(
       subject: email.subject,
       text: email.text,
       html: email.html,
+    }),
+    signal: AbortSignal.timeout(25_000),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Resend API error (${res.status}): ${errText.slice(0, 300)}`);
+  }
+
+  return (await res.json()) as { id: string };
+}
+
+export async function sendPlainTextEmail(
+  env: Env,
+  email: PlainTextEmail,
+  options?: { idempotencyKey?: string; smtpDialer?: SmtpDialer },
+): Promise<{ id: string }> {
+  const from = (email.from ?? env.FORWARD_EMAIL_FROM ?? env.EMAIL_FROM)?.trim();
+  const recipients = email.to.map((addr) => addr.trim()).filter((addr) => addr.length > 0);
+  if (!from || recipients.length === 0) {
+    throw new Error("Sender (from) and at least one recipient (to) must be configured");
+  }
+
+  const provider = resolveEmailProvider(env);
+  if (provider === "smtp") {
+    const host = env.SMTP_HOST?.trim() || "";
+    const port = Number(env.SMTP_PORT?.trim() || "465");
+    const tlsMode = resolveSmtpTlsMode(env.SMTP_TLS, port);
+    return sendSmtpEmail(
+      {
+        host,
+        port,
+        username: env.SMTP_USER?.trim() || "",
+        password: env.SMTP_PASS || "",
+        tlsMode,
+      },
+      {
+        from,
+        to: recipients,
+        subject: email.subject,
+        text: email.text,
+        messageId: options?.idempotencyKey,
+      },
+      options?.smtpDialer,
+    );
+  }
+
+  if (!env.RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY secret is not configured");
+  }
+
+  const baseUrl = (env.RESEND_API_BASE_URL?.trim() || "https://api.resend.com").replace(/\/+$/, "");
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${env.RESEND_API_KEY}`,
+    "Content-Type": "application/json",
+  };
+  if (options?.idempotencyKey) {
+    headers["Idempotency-Key"] = options.idempotencyKey;
+  }
+
+  const res = await fetch(`${baseUrl}/emails`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      from,
+      to: recipients,
+      subject: email.subject,
+      text: email.text,
     }),
     signal: AbortSignal.timeout(25_000),
   });

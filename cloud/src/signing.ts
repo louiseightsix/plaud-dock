@@ -95,3 +95,92 @@ export async function verifySignedRecordingRequest(
   const ok = timingSafeEqual(sigBytes, new Uint8Array(expectedBuf));
   return ok ? { valid: true } : { valid: false, reason: "invalid signature" };
 }
+
+function forwardSigningMessage(
+  transcriptJsonKey: string,
+  section: string,
+  targetId: string,
+  expUnixSec: number,
+): Uint8Array {
+  return encoder.encode(`forward-v1\n${transcriptJsonKey}\n${section}\n${targetId}\n${expUnixSec}`);
+}
+
+export interface SignedForwardUrlParams {
+  baseUrl: string;
+  transcriptJsonKey: string;
+  section: string;
+  targetId: string;
+  secret: string;
+  ttlSeconds: number;
+  badgeWidth?: number;
+  nowUnixSec?: number;
+}
+
+/** Generate a time-limited signed URL pointing to `GET /forward-badge.png`. */
+export async function buildSignedForwardUrl(params: SignedForwardUrlParams): Promise<string> {
+  const nowUnixSec = params.nowUnixSec ?? Math.floor(Date.now() / 1000);
+  const exp = nowUnixSec + Math.max(60, params.ttlSeconds);
+  const key = await importHmacKey(params.secret);
+  const sigBuf = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    forwardSigningMessage(params.transcriptJsonKey, params.section, params.targetId, exp),
+  );
+  const sig = bytesToHex(new Uint8Array(sigBuf));
+
+  const trimmedBase = params.baseUrl.replace(/\/+$/, "");
+  const query = new URLSearchParams({
+    key: params.transcriptJsonKey,
+    section: params.section,
+    target: params.targetId,
+    exp: String(exp),
+    sig,
+  });
+  if (params.badgeWidth !== undefined) {
+    query.set("w", String(Math.round(params.badgeWidth)));
+  }
+  return `${trimmedBase}/forward-badge.png?${query.toString()}`;
+}
+
+export type ForwardVerificationResult =
+  | { valid: true }
+  | {
+      valid: false;
+      reason: "missing params" | "invalid exp" | "malformed sig" | "invalid signature" | "link expired";
+    };
+
+/** Verify an incoming `GET /forward-badge.png` request. Checks HMAC before expiry. */
+export async function verifySignedForwardRequest(
+  transcriptJsonKey: string | null,
+  section: string | null,
+  targetId: string | null,
+  expParam: string | null,
+  sigParam: string | null,
+  secret: string,
+  nowUnixSec: number = Math.floor(Date.now() / 1000),
+): Promise<ForwardVerificationResult> {
+  if (!transcriptJsonKey || !section || !targetId || !expParam || !sigParam) {
+    return { valid: false, reason: "missing params" };
+  }
+  const exp = Number(expParam);
+  if (!Number.isInteger(exp) || exp <= 0) {
+    return { valid: false, reason: "invalid exp" };
+  }
+  const sigBytes = hexToBytes(sigParam);
+  if (!sigBytes || sigBytes.length !== 32) {
+    return { valid: false, reason: "malformed sig" };
+  }
+  const key = await importHmacKey(secret);
+  const expectedBuf = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    forwardSigningMessage(transcriptJsonKey, section, targetId, exp),
+  );
+  if (!timingSafeEqual(sigBytes, new Uint8Array(expectedBuf))) {
+    return { valid: false, reason: "invalid signature" };
+  }
+  if (nowUnixSec > exp) {
+    return { valid: false, reason: "link expired" };
+  }
+  return { valid: true };
+}

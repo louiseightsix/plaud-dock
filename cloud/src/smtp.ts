@@ -18,7 +18,7 @@ export interface SmtpMessage {
   to: string[];
   subject: string;
   text: string;
-  html: string;
+  html?: string;
   messageId?: string;
 }
 
@@ -99,36 +99,51 @@ export function buildMimeMessage(message: SmtpMessage, domain: string): {
     ? sanitizeMessageIdLocal(message.messageId)
     : `plaud-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const messageId = `<${idLocal}@${domain}>`;
-  const boundary = `----plaud_dock_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
   const dateHeader = new Date().toUTCString().replace("GMT", "+0000");
-
   const textB64 = wrapBase64Lines(utf8ToBase64(message.text));
-  const htmlB64 = wrapBase64Lines(utf8ToBase64(message.html));
 
-  const lines = [
+  const commonHeaders = [
     `Date: ${dateHeader}`,
     `Message-ID: ${messageId}`,
     `From: ${message.from}`,
     `To: ${message.to.join(", ")}`,
     `Subject: ${encodeHeaderUtf8(message.subject)}`,
     `MIME-Version: 1.0`,
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    ``,
-    `--${boundary}`,
-    `Content-Type: text/plain; charset=utf-8`,
-    `Content-Transfer-Encoding: base64`,
-    ``,
-    textB64,
-    ``,
-    `--${boundary}`,
-    `Content-Type: text/html; charset=utf-8`,
-    `Content-Transfer-Encoding: base64`,
-    ``,
-    htmlB64,
-    ``,
-    `--${boundary}--`,
-    ``,
   ];
+
+  let lines: string[];
+  if (message.html === undefined) {
+    lines = [
+      ...commonHeaders,
+      `Content-Type: text/plain; charset=utf-8`,
+      `Content-Transfer-Encoding: base64`,
+      ``,
+      textB64,
+      ``,
+    ];
+  } else {
+    const boundary = `----plaud_dock_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    const htmlB64 = wrapBase64Lines(utf8ToBase64(message.html));
+    lines = [
+      ...commonHeaders,
+      `Content-Type: multipart/alternative; boundary="${boundary}"`,
+      ``,
+      `--${boundary}`,
+      `Content-Type: text/plain; charset=utf-8`,
+      `Content-Transfer-Encoding: base64`,
+      ``,
+      textB64,
+      ``,
+      `--${boundary}`,
+      `Content-Type: text/html; charset=utf-8`,
+      `Content-Transfer-Encoding: base64`,
+      ``,
+      htmlB64,
+      ``,
+      `--${boundary}--`,
+      ``,
+    ];
+  }
 
   // RFC 5321 §4.5.2 dot-stuffing for DATA transparency
   const body = lines.join("\r\n");

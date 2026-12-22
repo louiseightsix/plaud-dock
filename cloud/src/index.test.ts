@@ -3,14 +3,22 @@ import { handleRequest } from "./app";
 import {
   buildSubjectFromTranscript,
   parseEmailRecipients,
+  parseForwardTargets,
   renderTranscriptEmail,
   resolveEmailProvider,
+  sendPlainTextEmail,
   sendTranscriptEmail,
 } from "./email";
 import { inspectOggOpus, inspectOggOpusFromR2 } from "./ogg";
 import { runTranscriptionPipeline, type StepRunner } from "./pipeline";
 import { resolveSectionModel, segmentTranscriptWithGemini } from "./sections";
-import { buildSignedRecordingUrl, verifyBearerToken, verifySignedRecordingRequest } from "./signing";
+import {
+  buildSignedForwardUrl,
+  buildSignedRecordingUrl,
+  verifyBearerToken,
+  verifySignedForwardRequest,
+  verifySignedRecordingRequest,
+} from "./signing";
 import {
   buildMimeMessage,
   extractEmailAddress,
@@ -1518,5 +1526,150 @@ describe("Gemini Helium topic segmentation", () => {
     const res = await segmentTranscriptWithGemini(env, "Some transcript text.", { retryDelayMs: 0 });
     expect(res).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("plain-text forwarding, target parsing & HMAC signing", () => {
+  it("builds a pure text/plain MIME message without HTML when html is omitted", () => {
+    const { raw, messageId } = buildMimeMessage(
+      {
+        from: "sender@example.com",
+        to: ["workspace@example.com"],
+        subject: "Topic Heading",
+        text: "Just the clean section body.",
+        messageId: "fwd-test-1",
+      },
+      "example.com",
+    );
+    expect(messageId).toBe("<fwd-test-1@example.com>");
+    expect(raw).toContain("Content-Type: text/plain; charset=utf-8");
+    expect(raw).not.toContain("multipart/alternative");
+    expect(raw).not.toContain("text/html");
+    expect(raw).toContain("From: sender@example.com");
+    expect(raw).toContain("To: workspace@example.com");
+  });
+
+  it("parses FORWARD_TARGETS into stable slugged targets and ignores malformed entries", () => {
+    const targets = parseForwardTargets(
+      "Product=prod@ws.example, Personal Notes=me@ws.example, Product=prod2@ws.example, bad-entry, MissingAt=nope",
+    );
+    expect(targets).toEqual([
+      { id: "product", label: "Product", email: "prod@ws.example" },
+      { id: "personal-notes", label: "Personal Notes", email: "me@ws.example" },
+      { id: "product-2", label: "Product", email: "prod2@ws.example" },
+    ]);
+  });
+
+  it("signs and verifies forward badge URLs and checks HMAC before expiry", async () => {
+    const secret = "super-secret-signing-key";
+    const key = "transcripts/2026-12-22/plaud_1700000001.json";
+    const signedUrl = await buildSignedForwardUrl({
+      baseUrl: "https://dock.example.com/",
+      transcriptJsonKey: key,
+      section: "0",
+      targetId: "product",
+      secret,
+      ttlSeconds: 3600,
+      badgeWidth: 120,
+      nowUnixSec: 1_700_000_000,
+    });
+
+    const parsed = new URL(signedUrl);
+    expect(parsed.pathname).toBe("/forward-badge.png");
+    expect(parsed.searchParams.get("w")).toBe("120");
+
+    const ok = await verifySignedForwardRequest(
+      parsed.searchParams.get("key"),
+      parsed.searchParams.get("section"),
+      parsed.searchParams.get("target"),
+      parsed.searchParams.get("exp"),
+      parsed.searchParams.get("sig"),
+      secret,
+      1_700_000_100,
+    );
+    expect(ok).toEqual({ valid: true });
+
+    // Tampering with section or target invalidates signature
+    const tampered = await verifySignedForwardRequest(
+      parsed.searchParams.get("key"),
+      "1",
+      parsed.searchParams.get("target"),
+      parsed.searchParams.get("exp"),
+      parsed.searchParams.get("sig"),
+      secret,
+      1_700_000_100,
+    );
+    expect(tampered).toEqual({ valid: false, reason: "invalid signature" });
+
+    // Valid signature past exp reports link expired
+    const expired = await verifySignedForwardRequest(
+      parsed.searchParams.get("key"),
+      parsed.searchParams.get("section"),
+      parsed.searchParams.get("target"),
+      parsed.searchParams.get("exp"),
+      parsed.searchParams.get("sig"),
+      secret,
+      1_700_009_999,
+    );
+    expect(expired).toEqual({ valid: false, reason: "link expired" });
+
+    // Bogus signature past exp still reports invalid signature (not expired)
+    const bogusExpired = await verifySignedForwardRequest(
+      parsed.searchParams.get("key"),
+      parsed.searchParams.get("section"),
+      parsed.searchParams.get("target"),
+      parsed.searchParams.get("exp"),
+      "0".repeat(64),
+      secret,
+      1_700_009_999,
+    );
+    expect(bogusExpired).toEqual({ valid: false, reason: "invalid signature" });
+  });
+
+  it("sends plain-text email using FORWARD_EMAIL_FROM over SMTP without HTML", async () => {
+    const commands: string[] = [];
+    let receivedData = "";
+
+    const dialer: SmtpDialer = () => {
+      const { socket } = createScriptedSmtpSocket((line, send) => {
+        if (line.startsWith("__DATA__:")) {
+          receivedData = line.slice("__DATA__:".length);
+          send("250 2.0.0 Ok\r\n");
+          return;
+        }
+        commands.push(line);
+        if (line.startsWith("EHLO ")) send("250-smtp.example.com\r\n250 AUTH PLAIN\r\n");
+        else if (line.startsWith("AUTH PLAIN ")) send("235 Ok\r\n");
+        else if (line.startsWith("MAIL FROM:") || line.startsWith("RCPT TO:")) send("250 Ok\r\n");
+        else if (line === "DATA") send("354 Go ahead\r\n");
+        else if (line === "QUIT") send("221 Bye\r\n");
+      }, "220 smtp.example.com ESMTP ready\r\n");
+      return socket;
+    };
+
+    const { env } = createMockEnv({
+      EMAIL_PROVIDER: "smtp",
+      SMTP_HOST: "smtp.example.com",
+      SMTP_PORT: "465",
+      SMTP_USER: "dock@example.com",
+      SMTP_PASS: "app-pass",
+      EMAIL_FROM: "Plaud Dock <dock@example.com>",
+      FORWARD_EMAIL_FROM: "alias@workspace.example",
+    });
+
+    await sendPlainTextEmail(
+      env,
+      {
+        to: ["inbox@workspace.example"],
+        subject: "Roadmap Section",
+        text: "Clean forwarded section text.",
+      },
+      { smtpDialer: dialer },
+    );
+
+    expect(commands).toContain("MAIL FROM:<alias@workspace.example>");
+    expect(commands).toContain("RCPT TO:<inbox@workspace.example>");
+    expect(receivedData).toContain("Content-Type: text/plain; charset=utf-8");
+    expect(receivedData).not.toContain("text/html");
   });
 });
