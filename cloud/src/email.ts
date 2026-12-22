@@ -225,13 +225,14 @@ export function renderTranscriptEmail(
       const safeUrl = sanitizeCssUrl(btn.badgeUrl);
       cssRules.push(
         `.fwd-btn-${uid} { width: ${width}px; }`,
-        `.fwd-cb-${uid}:checked + .fwd-btn-${uid} { background-image: url("${safeUrl}"); background-size: ${width}px 28px; }`,
+        `.fwd-cb-${uid}:checked + .fwd-btn-${uid} .fwd-badge { background-image: url("${safeUrl}"); background-size: ${width}px 28px; }`,
       );
       pills.push(
         `<input type="checkbox" id="fwd-${uid}" class="fwd-cb fwd-cb-${uid}" />` +
           `<label for="fwd-${uid}" class="fwd-btn fwd-btn-${uid}">` +
           `<span class="fwd-idle">${escapeHtml(btn.label)}</span>` +
           `<span class="fwd-sending">Sending…</span>` +
+          `<span class="fwd-badge"></span>` +
           `</label>`,
       );
     }
@@ -287,11 +288,12 @@ export function renderTranscriptEmail(
     cssRules.length > 0
       ? `\n  <head>\n    <meta charset="utf-8" />\n    <style>\n` +
         `      .fwd-cb { display: none; }\n` +
-        `      .fwd-btn { display: inline-block; height: 28px; line-height: 26px; text-align: center; border-radius: 6px; background: #f3f4f6; color: #111827; border: 1px solid #d1d5db; font-size: 12px; font-weight: 500; cursor: pointer; user-select: none; overflow: hidden; vertical-align: middle; margin: 0 6px 6px 0; box-sizing: border-box; }\n` +
-        `      .fwd-btn .fwd-sending { display: none; }\n` +
-        `      .fwd-cb:checked + .fwd-btn { background-color: #fef3c7; color: #92400e; border-color: #f59e0b; pointer-events: none; cursor: default; background-repeat: no-repeat; background-position: center; }\n` +
+        `      .fwd-btn { display: inline-block; position: relative; height: 28px; line-height: 26px; text-align: center; border-radius: 6px; background: #f3f4f6; color: #111827; border: 1px solid #d1d5db; font-size: 12px; font-weight: 500; cursor: pointer; user-select: none; overflow: hidden; vertical-align: middle; margin: 0 6px 6px 0; box-sizing: border-box; }\n` +
+        `      .fwd-btn .fwd-sending, .fwd-btn .fwd-badge { display: none; }\n` +
+        `      .fwd-cb:checked + .fwd-btn { border: 0; line-height: 28px; background-color: #fef3c7; color: #92400e; pointer-events: none; cursor: default; }\n` +
         `      .fwd-cb:checked + .fwd-btn .fwd-idle { display: none; }\n` +
-        `      .fwd-cb:checked + .fwd-btn .fwd-sending { display: inline; }\n` +
+        `      .fwd-cb:checked + .fwd-btn .fwd-sending { display: block; width: 100%; height: 28px; line-height: 28px; }\n` +
+        `      .fwd-cb:checked + .fwd-btn .fwd-badge { display: block; position: relative; z-index: 2; opacity: 0.999; width: 100%; height: 28px; margin-top: -28px; background-repeat: no-repeat; background-position: center; }\n` +
         `      ${cssRules.join("\n      ")}\n` +
         `    </style>\n  </head>`
       : "";

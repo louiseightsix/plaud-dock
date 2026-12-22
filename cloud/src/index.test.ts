@@ -1760,8 +1760,9 @@ describe("sectioned digest email HTML & workspace forward pills", () => {
     expect(rendered.html).not.toContain("white-space: pre-wrap");
     // 2 full-note pills + 2 pills per section x 2 sections = 6 checkboxes
     expect(rendered.html.match(/type="checkbox"/g)?.length).toBe(6);
-    expect(rendered.html).toContain('background-image: url("https://dock.example.com/forward-badge.png?section=all&target=work")');
+    expect(rendered.html).toContain(".fwd-cb-b0:checked + .fwd-btn-b0 .fwd-badge { background-image: url(\"https://dock.example.com/forward-badge.png?section=all&target=work\")");
     expect(rendered.html).toContain('background-image: url("https://dock.example.com/forward-badge.png?section=1&target=personal")');
+    expect(rendered.html).toContain('<span class="fwd-badge"></span>');
     expect(rendered.html).toContain("pointer-events: none;");
   });
 
